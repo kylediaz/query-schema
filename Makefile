@@ -1,0 +1,99 @@
+.PHONY: help install dev services up down logs clean test test-v monitor api docs browse-local
+
+# Default target
+help:
+	@echo "Query Schema - Available Commands"
+	@echo ""
+	@echo "Setup:"
+	@echo "  make install       Install dependencies"
+	@echo "  make dev           Install with dev dependencies"
+	@echo ""
+	@echo "Services:"
+	@echo "  make services      Start PostgreSQL and ChromaDB"
+	@echo "  make up            Start all services with Tilt"
+	@echo "  make down          Stop all services"
+	@echo "  make logs          Show service logs"
+	@echo ""
+	@echo "Development:"
+	@echo "  make api           Run API server locally"
+	@echo "  make monitor       Run TUI monitor"
+	@echo "  make browse-local  Browse ChromaDB collections locally"
+	@echo "  make docs          Open API documentation"
+	@echo ""
+	@echo "Testing:"
+	@echo "  make test          Run all tests"
+	@echo "  make test-v        Run tests with verbose output"
+	@echo "  make test-cov      Run tests with coverage report"
+	@echo ""
+	@echo "Cleanup:"
+	@echo "  make clean         Clean up generated files"
+
+# Installation
+install:
+	uv pip install -e .
+
+dev:
+	uv pip install -e ".[dev]"
+
+# Services
+services:
+	docker-compose up -d
+	@echo ""
+	@echo "Services started:"
+	@echo "  PostgreSQL: localhost:5432"
+	@echo "  ChromaDB:   http://localhost:8000"
+	@echo ""
+	@echo "Connection string: postgresql://postgres:postgres@localhost:5432/testdb"
+
+up:
+	tilt up
+
+down:
+	docker-compose down
+	@if command -v tilt &> /dev/null; then tilt down 2>/dev/null || true; fi
+
+logs:
+	docker-compose logs -f
+
+# Development
+api:
+	@echo "Starting API server..."
+	@echo "API will be available at: http://localhost:8080"
+	@echo "API docs at: http://localhost:8080/docs"
+	@echo ""
+	cd src && PYTHONPATH=. uv run uvicorn api.main:app --reload --host 0.0.0.0 --port 8080
+
+monitor:
+	@echo "Starting TUI monitor..."
+	@echo "Press 'q' or Ctrl+C to quit"
+	@echo ""
+	PYTHONPATH=src uv run python src/cli/monitor.py
+
+browse-local:
+	@echo "Opening ChromaDB browser for database_schemas collection..."
+	@echo "Press Ctrl+C to quit"
+	@echo ""
+	chroma browse --local database_schemas
+
+# Testing
+test:
+	@echo "Running tests..."
+	uv run pytest
+
+test-v:
+	@echo "Running tests with verbose output..."
+	uv run pytest -v
+
+test-cov:
+	@echo "Running tests with coverage..."
+	uv run pytest --cov=src --cov-report=term-missing --cov-report=html
+	@echo ""
+	@echo "Coverage report generated in htmlcov/index.html"
+
+# Cleanup
+clean:
+	@echo "Cleaning up..."
+	rm -rf __pycache__ .pytest_cache .coverage htmlcov
+	rm -rf src/**/__pycache__ tests/__pycache__
+	rm -rf *.egg-info src/**/*.egg-info
+	@echo "Cleanup complete"
