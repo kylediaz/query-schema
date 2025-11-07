@@ -21,6 +21,8 @@ dependencies = [
     "rich>=13.7.0",
     "python-dotenv>=1.0.0",
     "mcp[cli]>=1.2.0",
+    "datasets>=2.0.0",  # For loading HuggingFace TARGET benchmark datasets
+    "tqdm>=4.66.0",  # For progress bars in evaluation
 ]
 
 [project.optional-dependencies]
@@ -33,6 +35,7 @@ dev = [
 
 [project.scripts]
 query-schema-monitor = "cli.monitor:main"
+query-schema-eval = "evals.run_eval:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -48,9 +51,38 @@ addopts = "-v --cov=src --cov-report=term-missing"
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-select = ["E", "F", "I", "N", "W", "UP"]
-ignore = ["E501"]
+src = ["src", "tests"]
 
-[tool.ruff.per-file-ignores]
-"__init__.py" = ["F401"]
+[tool.ruff.lint]
+# Enable more comprehensive rule sets
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # isort (import sorting)
+    "N",   # pep8-naming
+    "W",   # pycodestyle warnings
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "SIM", # flake8-simplify
+    "TCH", # flake8-type-checking
+    "RUF", # Ruff-specific rules
+]
+ignore = [
+    "E501",   # Line too long (handled by formatter)
+    "B008",   # Function call in argument defaults (FastAPI Depends pattern)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]  # Unused imports in __init__.py are often intentional
+"tests/**/*.py" = ["S101"]  # Allow assert statements in tests
+
+[tool.ruff.lint.isort]
+known-first-party = ["query_schema", "api", "cli", "evals", "mcp"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
 

@@ -25,6 +25,13 @@ help:
 	@echo "  make test-v        Run tests with verbose output"
 	@echo "  make test-cov      Run tests with coverage report"
 	@echo ""
+	@echo "Linting:"
+	@echo "  make lint          Run ruff linter"
+	@echo "  make lint-fix      Run ruff linter with auto-fix"
+	@echo "  make format        Format code with ruff"
+	@echo "  make format-check  Check code formatting"
+	@echo "  make check         Run all checks (lint + format + test)"
+	@echo ""
 	@echo "Cleanup:"
 	@echo "  make clean         Clean up generated files"
 
@@ -75,6 +82,10 @@ browse-local:
 	@echo ""
 	chroma browse --local database_schemas
 
+docs:
+	@echo "Opening API documentation in browser..."
+	@open http://localhost:8080/docs || xdg-open http://localhost:8080/docs 2>/dev/null || echo "Please visit http://localhost:8080/docs"
+
 # Testing
 test:
 	@echo "Running tests..."
@@ -90,10 +101,32 @@ test-cov:
 	@echo ""
 	@echo "Coverage report generated in htmlcov/index.html"
 
+# Linting
+lint:
+	@echo "Running ruff linter..."
+	uv run ruff check src tests
+
+lint-fix:
+	@echo "Running ruff linter with auto-fix..."
+	uv run ruff check --fix src tests
+
+format:
+	@echo "Formatting code with ruff..."
+	uv run ruff format src tests
+
+format-check:
+	@echo "Checking code formatting..."
+	uv run ruff format --check src tests
+
+check: lint format-check test
+	@echo ""
+	@echo "✓ All checks passed!"
+
 # Cleanup
 clean:
 	@echo "Cleaning up..."
 	rm -rf __pycache__ .pytest_cache .coverage htmlcov
 	rm -rf src/**/__pycache__ tests/__pycache__
 	rm -rf *.egg-info src/**/*.egg-info
+	rm -rf .ruff_cache
 	@echo "Cleanup complete"

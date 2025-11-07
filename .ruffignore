@@ -1,0 +1,28 @@
+# Python build artifacts
+__pycache__
+*.egg-info
+*.pyc
+.pytest_cache
+.coverage
+htmlcov
+dist
+build
+
+# Virtual environments
+.venv
+venv
+env
+
+# IDEs
+.vscode
+.idea
+*.swp
+*.swo
+
+# Data and logs
+data/
+logs/
+
+# Ruff cache
+.ruff_cache
+
