@@ -6,6 +6,8 @@ import sys
 import time
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from api.config import Settings
 from api.services.chromadb import ChromaService
 from evals.dataset_loader import load_target_dataset
@@ -17,6 +19,9 @@ from evals.evaluator import (
     mark_dataset_indexed,
 )
 from evals.table_converter import convert_tables_batch
+
+# Load environment variables from .env file into os.environ
+load_dotenv()
 
 
 def parse_args():

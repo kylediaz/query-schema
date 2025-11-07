@@ -12,7 +12,7 @@ Query Schema is a FastAPI service that enables semantic search over database sch
 FastAPI API (port 8080)
 ├── In-Memory Storage: Source metadata (not persisted)
 ├── PostgreSQL: Schema extraction via information_schema
-└── ChromaDB: Vector storage with OpenAI embeddings (text-embedding-ada-002)
+└── ChromaDB Cloud: Vector storage with OpenAI embeddings (text-embedding-ada-002)
 ```
 
 ## Project Structure
@@ -30,7 +30,7 @@ query-schema/
 │   └── cli/               # TUI monitor (Rich-based)
 ├── tests/                 # Integration tests (pytest)
 ├── docker/                # Dockerfile + postgres init.sql
-├── docker-compose.yaml    # PostgreSQL + ChromaDB services
+├── docker-compose.yaml    # PostgreSQL service
 ├── Tiltfile              # Development workflow
 └── Makefile              # Common commands
 ```
@@ -40,7 +40,7 @@ query-schema/
 - **API**: FastAPI 0.104+, Uvicorn
 - **Storage**: In-memory (not persisted)
 - **Database**: PostgreSQL (schema extraction)
-- **Vector DB**: ChromaDB with OpenAI embeddings (text-embedding-ada-002)
+- **Vector DB**: ChromaDB Cloud with OpenAI embeddings (text-embedding-ada-002)
 - **Validation**: Pydantic 2.5+
 - **Testing**: pytest, httpx
 - **TUI**: Rich
@@ -86,17 +86,18 @@ query-schema/
 
 ```bash
 # Setup
-cp .env.example .env          # Add OPENAI_API_KEY
+# Create .env with required credentials:
+# - OPENAI_API_KEY
+# - CHROMA_API_KEY
+# - CHROMA_TENANT
+# - CHROMA_DATABASE
+
 uv pip install -e ".[dev]"    # Install dependencies
 
-# Development (local ChromaDB)
-make services                 # Start PostgreSQL + ChromaDB
-make api                      # Run API server
+# Development
+make services                 # Start PostgreSQL (for schema extraction)
+make api                      # Run API server (connects to Chroma Cloud)
 make monitor                  # TUI dashboard (optional)
-
-# Production (ChromaDB Cloud)
-# Set ENVIRONMENT=production and CHROMA_* env vars in .env
-make api                      # Connects to ChromaDB Cloud
 
 # Test
 make test                     # Run pytest
@@ -107,7 +108,7 @@ make test                     # Run pytest
 ```bash
 # Makefile targets
 make help        # Show all commands
-make services    # Start PostgreSQL + ChromaDB
+make services    # Start PostgreSQL
 make api         # Run API locally (without Tilt)
 make monitor     # Start TUI monitor
 make test        # Run tests
@@ -126,13 +127,12 @@ uv run python src/mcp/schema_search_server.py  # Run MCP server standalone
 
 Required:
 - `OPENAI_API_KEY` - OpenAI API key for embeddings
+- `CHROMA_API_KEY` - ChromaDB Cloud API key
+- `CHROMA_TENANT` - ChromaDB Cloud tenant ID
+- `CHROMA_DATABASE` - ChromaDB Cloud database name
 
 Optional:
 - `ENVIRONMENT` - development/testing/production (default: development)
-- `CHROMADB_HOST` - ChromaDB URL for local/dev (default: http://localhost:8000)
-- `CHROMA_API_KEY` - ChromaDB Cloud API key (production only)
-- `CHROMA_TENANT` - ChromaDB Cloud tenant ID (production only)
-- `CHROMA_DATABASE` - ChromaDB Cloud database name (production only)
 - `API_PORT` - API port (default: 8080)
 
 ## Sample Data
@@ -194,15 +194,14 @@ curl -X PATCH http://localhost:8080/sources/<id>/sync
 4. **OpenAI embeddings** - text-embedding-ada-002 for semantic search
 5. **Rich descriptions** - Tables converted to detailed text for better embeddings
 6. **Single ChromaDB collection** - All schemas with source metadata
-7. **Environment-aware ChromaDB** - Uses local server (dev/test) or Cloud (production)
+7. **ChromaDB Cloud** - Uses managed ChromaDB Cloud for all environments
 8. **Synchronous API** - Simple blocking (async can be added later)
 
 ## Troubleshooting
 
 ```bash
-# ChromaDB not responding
-curl http://localhost:8000/api/v1/heartbeat
-docker-compose restart chromadb
+# ChromaDB Cloud connection issues
+# Verify CHROMA_API_KEY, CHROMA_TENANT, and CHROMA_DATABASE in .env
 
 # PostgreSQL connection issues
 docker-compose ps postgres

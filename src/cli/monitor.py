@@ -3,6 +3,7 @@ import sys
 import time
 from datetime import datetime
 
+from dotenv import load_dotenv
 from rich.console import Console
 from rich.layout import Layout
 from rich.live import Live
@@ -11,6 +12,9 @@ from rich.table import Table
 from rich.text import Text
 
 from query_schema.client import QuerySchemaClient
+
+# Load environment variables from .env file into os.environ
+load_dotenv()
 
 
 def format_datetime(dt: datetime | None) -> str:

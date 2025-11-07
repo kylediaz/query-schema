@@ -121,7 +121,7 @@ def evaluate_single_query(
     """
     # Search ChromaDB
     results = chroma_service.search(query=query, n_results=top_k)
-    
+
     # Extract (database_id, table_id) pairs from results
     # ChromaService uses source_id for database_id and table_name for table_id
     retrieved = []
@@ -129,19 +129,19 @@ def evaluate_single_query(
         database_id = result.source_id
         table_id = result.table_name
         retrieved.append((database_id, table_id))
-    
+
     # Calculate overlap
     retrieved_set = set(retrieved)
     ground_truth_set = set(ground_truth)
     num_overlap = len(retrieved_set.intersection(ground_truth_set))
-    
+
     # Calculate reciprocal rank (rank of first relevant result)
     reciprocal_rank = 0.0
     for rank, retrieved_table in enumerate(retrieved, start=1):
         if retrieved_table in ground_truth_set:
             reciprocal_rank = 1.0 / rank
             break
-    
+
     return {
         "retrieved": retrieved,
         "ground_truth": ground_truth,
@@ -230,27 +230,27 @@ def calculate_metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
             "total_retrieved": 0,
             "total_ground_truth": 0,
         }
-    
+
     total_overlap = 0
     total_retrieved = 0
     total_ground_truth = 0
     total_capped_ground_truth = 0
     total_reciprocal_rank = 0.0
-    
+
     for result in results:
         num_overlap = result["num_overlap"]
         num_retrieved = result["num_retrieved"]
         num_ground_truth = result["num_ground_truth"]
         reciprocal_rank = result.get("reciprocal_rank", 0.0)
-        
+
         total_overlap += num_overlap
         total_retrieved += num_retrieved
         total_ground_truth += num_ground_truth
         total_reciprocal_rank += reciprocal_rank
-        
+
         # Capped ground truth: min(num_ground_truth, k)
         total_capped_ground_truth += min(num_ground_truth, num_retrieved)
-    
+
     # Calculate metrics
     precision = total_overlap / total_retrieved if total_retrieved > 0 else 0.0
     recall = total_overlap / total_ground_truth if total_ground_truth > 0 else 0.0
@@ -258,7 +258,7 @@ def calculate_metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
         total_overlap / total_capped_ground_truth if total_capped_ground_truth > 0 else 0.0
     )
     mrr = total_reciprocal_rank / len(results) if results else 0.0
-    
+
     return {
         "precision": round(precision, 4),
         "recall": round(recall, 4),
