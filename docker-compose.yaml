@@ -21,29 +21,10 @@ services:
     networks:
       - query-schema
 
-  chromadb:
-    image: chromadb/chroma:latest
-    container_name: query-schema-chromadb
-    environment:
-      IS_PERSISTENT: "TRUE"
-      ANONYMIZED_TELEMETRY: "FALSE"
-    ports:
-      - "8000:8000"
-    volumes:
-      - chromadb_data:/chroma/chroma
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/heartbeat"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - query-schema
-
 networks:
   query-schema:
     driver: bridge
 
 volumes:
   postgres_data:
-  chromadb_data:
 

@@ -9,7 +9,7 @@ help:
 	@echo "  make dev           Install with dev dependencies"
 	@echo ""
 	@echo "Services:"
-	@echo "  make services      Start PostgreSQL and ChromaDB"
+	@echo "  make services      Start PostgreSQL"
 	@echo "  make up            Start all services with Tilt"
 	@echo "  make down          Stop all services"
 	@echo "  make logs          Show service logs"
@@ -17,7 +17,6 @@ help:
 	@echo "Development:"
 	@echo "  make api           Run API server locally"
 	@echo "  make monitor       Run TUI monitor"
-	@echo "  make browse-local  Browse ChromaDB collections locally"
 	@echo "  make docs          Open API documentation"
 	@echo ""
 	@echo "Testing:"
@@ -48,9 +47,10 @@ services:
 	@echo ""
 	@echo "Services started:"
 	@echo "  PostgreSQL: localhost:5432"
-	@echo "  ChromaDB:   http://localhost:8000"
 	@echo ""
 	@echo "Connection string: postgresql://postgres:postgres@localhost:5432/testdb"
+	@echo ""
+	@echo "Note: ChromaDB Cloud connection configured via .env file"
 
 up:
 	tilt up
@@ -75,12 +75,6 @@ monitor:
 	@echo "Press 'q' or Ctrl+C to quit"
 	@echo ""
 	PYTHONPATH=src uv run python src/cli/monitor.py
-
-browse-local:
-	@echo "Opening ChromaDB browser for database_schemas collection..."
-	@echo "Press Ctrl+C to quit"
-	@echo ""
-	chroma browse --local database_schemas
 
 docs:
 	@echo "Opening API documentation in browser..."
