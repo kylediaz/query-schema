@@ -35,8 +35,7 @@ async def lifespan(app: FastAPI):
         )
     else:
         logger.info(
-            f"ChromaDB connected at {settings.chromadb_host} "
-            f"(environment: {settings.environment})"
+            f"ChromaDB connected at {settings.chromadb_host} (environment: {settings.environment})"
         )
 
     app.state.db_service = db_service
@@ -88,4 +87,3 @@ def get_chroma_service() -> ChromaService:
     if chroma_service is None:
         raise RuntimeError("ChromaDB service not initialized")
     return chroma_service
-

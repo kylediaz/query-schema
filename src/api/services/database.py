@@ -67,11 +67,7 @@ class DatabaseService:
         Returns:
             List of all sources
         """
-        return sorted(
-            self._sources.values(),
-            key=lambda s: s.created_at,
-            reverse=True
-        )
+        return sorted(self._sources.values(), key=lambda s: s.created_at, reverse=True)
 
     def update_source_sync_status(
         self,

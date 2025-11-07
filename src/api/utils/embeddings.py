@@ -11,4 +11,3 @@ def get_embedding_function(
         api_key=openai_api_key,
         model_name="text-embedding-ada-002",
     )
-

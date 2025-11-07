@@ -4,10 +4,10 @@ import time
 from datetime import datetime
 
 from rich.console import Console
-from rich.live import Live
-from rich.table import Table
-from rich.panel import Panel
 from rich.layout import Layout
+from rich.live import Live
+from rich.panel import Panel
+from rich.table import Table
 from rich.text import Text
 
 from query_schema.client import QuerySchemaClient
@@ -80,7 +80,7 @@ def create_sources_table(sources: list) -> Table:
 def create_info_panel(source_count: int, last_update: datetime) -> Panel:
     info_text = f"""
 [bold]Total Sources:[/bold] {source_count}
-[bold]Last Update:[/bold] {last_update.strftime('%Y-%m-%d %H:%M:%S')}
+[bold]Last Update:[/bold] {last_update.strftime("%Y-%m-%d %H:%M:%S")}
 [bold]Auto-refresh:[/bold] Every 2 seconds
 
 [dim]Press 'r' to force refresh | Press 'q' or Ctrl+C to quit[/dim]
@@ -100,7 +100,7 @@ def main():
     try:
         client = QuerySchemaClient(base_url=api_url, timeout=5.0)
 
-        console.print(f"\n[bold cyan]Query Schema Monitor[/bold cyan]")
+        console.print("\n[bold cyan]Query Schema Monitor[/bold cyan]")
         console.print(f"[dim]Connected to: {api_url}[/dim]\n")
 
         try:
@@ -126,7 +126,7 @@ def main():
 
                 return layout
             except Exception as e:
-                error_text = Text(f"Error fetching data: {str(e)}", style="bold red")
+                error_text = Text(f"Error fetching data: {e!s}", style="bold red")
                 return Panel(error_text, title="Error", border_style="red")
 
         with Live(
@@ -154,4 +154,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

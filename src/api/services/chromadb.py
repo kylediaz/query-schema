@@ -10,9 +10,10 @@ from api.config import Settings as AppSettings
 from api.utils.embeddings import get_embedding_function
 from query_schema.schemas import ColumnInfo, TableResult
 
+schema = chromadb.Schema()
+
 
 class ChromaService:
-
     COLLECTION_NAME = "database_schemas"
 
     def __init__(self, settings: AppSettings):
@@ -101,9 +102,7 @@ class ChromaService:
         metadatas = []
 
         for table in tables:
-            doc_id = (
-                f"{table['source_id']}::{table['table_schema']}::{table['table_name']}"
-            )
+            doc_id = f"{table['source_id']}::{table['table_schema']}::{table['table_name']}"
             ids.append(doc_id)
             documents.append(table["description"])
 
@@ -192,4 +191,3 @@ class ChromaService:
             pass  # Collection might not exist
 
         self.collection = self._get_or_create_collection()
-

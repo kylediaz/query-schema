@@ -1,5 +1,3 @@
-import os
-from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
@@ -58,7 +56,6 @@ class Settings(BaseSettings):
         )
 
 
-
 _settings: Settings | None = None
 
 
@@ -67,4 +64,3 @@ def get_settings() -> Settings:
     if _settings is None:
         _settings = Settings()
     return _settings
-

@@ -14,7 +14,10 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # Initialize FastMCP server
-mcp = FastMCP("schema-search", instructions="Use this search tool to learn information about the user's database schemas.")
+mcp = FastMCP(
+    "schema-search",
+    instructions="Use this search tool to learn information about the user's database schemas.",
+)
 
 
 @mcp.tool()

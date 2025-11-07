@@ -51,5 +51,4 @@ async def search_schemas(
 
     except Exception as e:
         logger.error(f"Search failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
-
+        raise HTTPException(status_code=500, detail=f"Search failed: {e!s}")

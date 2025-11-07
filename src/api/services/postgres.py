@@ -246,10 +246,8 @@ class PostgresSchemaExtractor:
             True if connection succeeds, False otherwise
         """
         try:
-            with self._get_connection() as conn:
-                with conn.cursor() as cur:
-                    cur.execute("SELECT 1")
-                    return True
+            with self._get_connection() as conn, conn.cursor() as cur:
+                cur.execute("SELECT 1")
+                return True
         except Exception:
             return False
-

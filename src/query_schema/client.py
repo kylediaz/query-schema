@@ -8,7 +8,6 @@ from .schemas import CreateSourceRequest, SearchResponse, SourceResponse, SyncRe
 
 
 class QuerySchemaClient:
-
     def __init__(self, base_url: str = "http://localhost:8080", timeout: float = 30.0):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
@@ -46,4 +45,3 @@ class QuerySchemaClient:
         response = self._client.get("/search", params=params)
         response.raise_for_status()
         return SearchResponse(**response.json())
-

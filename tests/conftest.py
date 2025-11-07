@@ -2,7 +2,7 @@
 
 import os
 import time
-from typing import Generator
+from collections.abc import Generator
 
 import httpx
 import pytest
@@ -49,7 +49,7 @@ def db_service() -> Generator[DatabaseService, None, None]:
 def chroma_service(test_env_vars) -> Generator[ChromaService, None, None]:
     """Create a test ChromaDB service and clean up after."""
     from api.config import get_settings
-    
+
     settings = get_settings()
     service = ChromaService(settings)
 
@@ -168,4 +168,3 @@ def create_test_tables(postgres_connection_string: str) -> Generator[None, None,
     with engine.connect() as conn:
         conn.execute(text("DROP SCHEMA IF EXISTS test_schema CASCADE"))
         conn.commit()
-

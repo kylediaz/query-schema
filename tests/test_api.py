@@ -210,7 +210,6 @@ class TestSearchAPI:
 
 
 class TestHealthEndpoints:
-
     @pytest.mark.usefixtures("wait_for_services")
     def test_root_endpoint(self, http_client: httpx.Client):
         response = http_client.get("/")
@@ -223,4 +222,3 @@ class TestHealthEndpoints:
 
         data = response.json()
         assert data["status"] == "healthy"
-

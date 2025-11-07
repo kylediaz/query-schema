@@ -86,8 +86,18 @@ class SearchResponse(BaseModel):
                             "table_name": "users",
                             "description": "Table: public.users\nColumns: id (integer), email (varchar), password_hash (varchar)",
                             "columns": [
-                                {"name": "id", "type": "integer", "nullable": False, "is_primary_key": True},
-                                {"name": "email", "type": "varchar", "nullable": False, "is_primary_key": False},
+                                {
+                                    "name": "id",
+                                    "type": "integer",
+                                    "nullable": False,
+                                    "is_primary_key": True,
+                                },
+                                {
+                                    "name": "email",
+                                    "type": "varchar",
+                                    "nullable": False,
+                                    "is_primary_key": False,
+                                },
                             ],
                             "score": 0.95,
                         }
@@ -101,4 +111,3 @@ class SearchResponse(BaseModel):
 class ErrorResponse(BaseModel):
     error: str = Field(..., description="Error message")
     detail: str | None = Field(None, description="Additional error details")
-

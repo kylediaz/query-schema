@@ -52,7 +52,7 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
         )
     except Exception as e:
         logger.error(f"Failed to create source: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to create source: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create source: {e!s}")
 
     # Auto-sync: Extract and index schema
     try:
@@ -79,22 +79,24 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
             # Index in ChromaDB
             tables_data = []
             for table in tables:
-                tables_data.append({
-                    "source_id": source.id,
-                    "source_name": source.name,
-                    "table_schema": table.schema_name,
-                    "table_name": table.table_name,
-                    "description": table.to_text_description(),
-                    "columns": [
-                        {
-                            "name": col.name,
-                            "data_type": col.data_type,
-                            "is_nullable": col.is_nullable,
-                            "is_primary_key": col.is_primary_key,
-                        }
-                        for col in table.columns
-                    ],
-                })
+                tables_data.append(
+                    {
+                        "source_id": source.id,
+                        "source_name": source.name,
+                        "table_schema": table.schema_name,
+                        "table_name": table.table_name,
+                        "description": table.to_text_description(),
+                        "columns": [
+                            {
+                                "name": col.name,
+                                "data_type": col.data_type,
+                                "is_nullable": col.is_nullable,
+                                "is_primary_key": col.is_primary_key,
+                            }
+                            for col in table.columns
+                        ],
+                    }
+                )
 
             chroma_service.index_tables_batch(tables_data)
             logger.info(f"Indexed {len(tables)} tables in ChromaDB")
@@ -116,7 +118,7 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
             status="error",
             table_count=0,
         )
-        raise HTTPException(status_code=500, detail=f"Failed to sync source: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to sync source: {e!s}")
 
     return SourceResponse.model_validate(source)
 
@@ -138,7 +140,7 @@ async def list_sources(app_request: Request):
         return [SourceResponse.model_validate(source) for source in sources]
     except Exception as e:
         logger.error(f"Failed to list sources: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to list sources: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to list sources: {e!s}")
 
 
 @router.patch("/sources/{source_id}/sync", response_model=SyncResponse)
@@ -190,22 +192,24 @@ async def sync_source(source_id: str, app_request: Request):
             # Index new data
             tables_data = []
             for table in tables:
-                tables_data.append({
-                    "source_id": source.id,
-                    "source_name": source.name,
-                    "table_schema": table.schema_name,
-                    "table_name": table.table_name,
-                    "description": table.to_text_description(),
-                    "columns": [
-                        {
-                            "name": col.name,
-                            "data_type": col.data_type,
-                            "is_nullable": col.is_nullable,
-                            "is_primary_key": col.is_primary_key,
-                        }
-                        for col in table.columns
-                    ],
-                })
+                tables_data.append(
+                    {
+                        "source_id": source.id,
+                        "source_name": source.name,
+                        "table_schema": table.schema_name,
+                        "table_name": table.table_name,
+                        "description": table.to_text_description(),
+                        "columns": [
+                            {
+                                "name": col.name,
+                                "data_type": col.data_type,
+                                "is_nullable": col.is_nullable,
+                                "is_primary_key": col.is_primary_key,
+                            }
+                            for col in table.columns
+                        ],
+                    }
+                )
 
             chroma_service.index_tables_batch(tables_data)
 
@@ -226,7 +230,7 @@ async def sync_source(source_id: str, app_request: Request):
             status="error",
             table_count=source.table_count,  # Keep old count
         )
-        raise HTTPException(status_code=500, detail=f"Failed to sync source: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to sync source: {e!s}")
 
     return SyncResponse(
         id=source.id,
@@ -234,4 +238,3 @@ async def sync_source(source_id: str, app_request: Request):
         table_count=source.table_count,
         last_synced_at=source.last_synced_at,
     )
-

@@ -16,9 +16,7 @@ class TestPostgresSchemaExtractor:
 
     def test_connection_failure(self):
         """Test failed database connection."""
-        extractor = PostgresSchemaExtractor(
-            "postgresql://invalid:invalid@localhost:9999/invalid"
-        )
+        extractor = PostgresSchemaExtractor("postgresql://invalid:invalid@localhost:9999/invalid")
         assert extractor.test_connection() is False
 
     def test_extract_schemas(self, postgres_connection_string: str):
@@ -57,9 +55,7 @@ class TestPostgresSchemaExtractor:
         assert expected_schemas.issubset(schemas)
 
         # Check for specific tables
-        table_names = {
-            (table.schema_name, table.table_name) for table in tables
-        }
+        table_names = {(table.schema_name, table.table_name) for table in tables}
 
         # Verify some key tables exist
         assert ("ecommerce", "products") in table_names
@@ -74,11 +70,7 @@ class TestPostgresSchemaExtractor:
 
         # Find a specific table
         products_table = next(
-            (
-                t
-                for t in tables
-                if t.schema_name == "ecommerce" and t.table_name == "products"
-            ),
+            (t for t in tables if t.schema_name == "ecommerce" and t.table_name == "products"),
             None,
         )
 
@@ -102,11 +94,7 @@ class TestPostgresSchemaExtractor:
 
         # Find products table
         products_table = next(
-            (
-                t
-                for t in tables
-                if t.schema_name == "ecommerce" and t.table_name == "products"
-            ),
+            (t for t in tables if t.schema_name == "ecommerce" and t.table_name == "products"),
             None,
         )
 
@@ -125,11 +113,7 @@ class TestPostgresSchemaExtractor:
 
         # Find orders table which has a foreign key to customers
         orders_table = next(
-            (
-                t
-                for t in tables
-                if t.schema_name == "ecommerce" and t.table_name == "orders"
-            ),
+            (t for t in tables if t.schema_name == "ecommerce" and t.table_name == "orders"),
             None,
         )
 
@@ -144,4 +128,3 @@ class TestPostgresSchemaExtractor:
 
         assert customer_fk is not None
         assert customer_fk["foreign_table_name"] == "customers"
-
