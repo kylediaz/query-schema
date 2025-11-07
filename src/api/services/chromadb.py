@@ -4,13 +4,11 @@ import json
 from typing import Any
 
 import chromadb
-from chromadb.config import Settings
+from chromadb import K, SparseVectorIndexConfig
 
 from api.config import Settings as AppSettings
-from api.utils.embeddings import get_embedding_function
+from api.utils.embeddings import get_dense_embedding_function, get_embedding_function
 from query_schema.schemas import ColumnInfo, TableResult
-
-schema = chromadb.Schema()
 
 
 class ChromaService:
@@ -19,47 +17,31 @@ class ChromaService:
     def __init__(self, settings: AppSettings):
         self.settings = settings
 
-        if settings.use_chroma_cloud:
-            self.client = chromadb.CloudClient(
-                api_key=settings.chroma_api_key,
-                tenant=settings.chroma_tenant,
-                database=settings.chroma_database,
-            )
-            self.is_cloud = True
-        else:
-            self.client = chromadb.HttpClient(
-                host=self._parse_host(settings.chromadb_host),
-                port=self._parse_port(settings.chromadb_host),
-                settings=Settings(anonymized_telemetry=False),
-            )
-            self.is_cloud = False
+        self.client = chromadb.CloudClient(
+            api_key=settings.chroma_api_key,
+            tenant=settings.chroma_tenant,
+            database=settings.chroma_database,
+        )
 
-        self.embedding_function = get_embedding_function(
+        self.ef = get_embedding_function(
             environment=settings.environment,
             openai_api_key=settings.openai_api_key,
+        )
+        self.sparse_ef = get_dense_embedding_function(
+            settings=settings,
         )
 
         self.collection = self._get_or_create_collection()
 
-    def _parse_host(self, url: str) -> str:
-        url = url.replace("http://", "").replace("https://", "")
-        if ":" in url:
-            return url.split(":")[0]
-        return url
-
-    def _parse_port(self, url: str) -> int:
-        if ":" in url:
-            port_str = url.split(":")[-1].rstrip("/")
-            try:
-                return int(port_str)
-            except ValueError:
-                return 8000
-        return 8000
-
     def _get_or_create_collection(self) -> Any:
+        schema = chromadb.Schema()
+        schema.create_index(
+            config=SparseVectorIndexConfig(source_key=K.DOCUMENT, embedding_function=self.sparse_ef),
+            key="sparse_embedding",
+        )
         return self.client.get_or_create_collection(
             name=self.COLLECTION_NAME,
-            embedding_function=self.embedding_function,
+            embedding_function=self.ef,
             metadata={"description": "Database schema information for semantic search"},
         )
 
@@ -102,7 +84,9 @@ class ChromaService:
         metadatas = []
 
         for table in tables:
-            doc_id = f"{table['source_id']}::{table['table_schema']}::{table['table_name']}"
+            doc_id = (
+                f"{table['source_id']}::{table['table_schema']}::{table['table_name']}"
+            )
             ids.append(doc_id)
             documents.append(table["description"])
 
@@ -112,7 +96,9 @@ class ChromaService:
                 "schema_name": table["table_schema"],
                 "table_name": table["table_name"],
                 "column_names": json.dumps([col["name"] for col in table["columns"]]),
-                "data_types": json.dumps([col["data_type"] for col in table["columns"]]),
+                "data_types": json.dumps(
+                    [col["data_type"] for col in table["columns"]]
+                ),
             }
             metadatas.append(metadata)
 

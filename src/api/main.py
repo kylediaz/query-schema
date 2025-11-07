@@ -1,6 +1,7 @@
 import logging
 from contextlib import asynccontextmanager
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,6 +9,9 @@ from api.config import get_settings
 from api.routes import search, sources
 from api.services.chromadb import ChromaService
 from api.services.database import DatabaseService
+
+# Load environment variables from .env file into os.environ
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -28,15 +32,6 @@ async def lifespan(app: FastAPI):
     logger.info("In-memory storage initialized")
 
     chroma_service = ChromaService(settings)
-    if settings.use_chroma_cloud:
-        logger.info(
-            f"ChromaDB Cloud connected (tenant: {settings.chroma_tenant}, "
-            f"database: {settings.chroma_database}, environment: {settings.environment})"
-        )
-    else:
-        logger.info(
-            f"ChromaDB connected at {settings.chromadb_host} (environment: {settings.environment})"
-        )
 
     app.state.db_service = db_service
     app.state.chroma_service = chroma_service

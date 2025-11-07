@@ -15,25 +15,10 @@ class Settings(BaseSettings):
     # OpenAI
     openai_api_key: str = Field(..., description="OpenAI API key for embeddings")
 
-    # Chroma - Local (development/testing)
-    chromadb_host: str = Field(
-        default="http://localhost:8000",
-        description="Chroma server URL for development/testing",
-    )
-
-    # Chroma Cloud (production)
-    chroma_api_key: str = Field(
-        default="",
-        description="Chroma Cloud API key",
-    )
-    chroma_tenant: str = Field(
-        default="",
-        description="Chroma Cloud tenant ID",
-    )
-    chroma_database: str = Field(
-        default="",
-        description="Chroma Cloud database name",
-    )
+    # Chroma Cloud
+    chroma_api_key: str = Field(..., description="Chroma Cloud API key")
+    chroma_tenant: str = Field(..., description="Chroma Cloud tenant ID")
+    chroma_database: str = Field(..., description="Chroma Cloud database name")
 
     # API
     api_host: str = Field(default="0.0.0.0", description="API host")
@@ -45,15 +30,6 @@ class Settings(BaseSettings):
         default="development",
         description="Application environment",
     )
-
-    @property
-    def use_chroma_cloud(self) -> bool:
-        return (
-            self.environment == "production"
-            and bool(self.chroma_api_key)
-            and bool(self.chroma_tenant)
-            and bool(self.chroma_database)
-        )
 
 
 _settings: Settings | None = None
