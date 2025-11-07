@@ -64,7 +64,7 @@ class TableResult(BaseModel):
     table_name: str = Field(..., description="Table name")
     description: str = Field(..., description="Full text description of the table")
     columns: list[ColumnInfo] = Field(..., description="List of columns in the table")
-    score: float = Field(..., description="Relevance score (0-1)", ge=0, le=1)
+    score: float = Field(..., description="Relevance score")
 
 
 class SearchResponse(BaseModel):

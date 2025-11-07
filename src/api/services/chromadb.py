@@ -4,7 +4,7 @@ import json
 from typing import Any
 
 import chromadb
-from chromadb import K, SparseVectorIndexConfig
+from chromadb import Collection, K, Knn, Rrf, Search, SparseVectorIndexConfig, VectorIndexConfig
 
 from api.config import Settings as AppSettings
 from api.utils.embeddings import get_dense_embedding_function, get_embedding_function
@@ -13,6 +13,8 @@ from query_schema.schemas import ColumnInfo, TableResult
 
 class ChromaService:
     COLLECTION_NAME = "database_schemas"
+
+    collection: Collection = None
 
     def __init__(self, settings: AppSettings):
         self.settings = settings
@@ -33,17 +35,26 @@ class ChromaService:
 
         self.collection = self._get_or_create_collection()
 
-    def _get_or_create_collection(self) -> Any:
+    def _get_or_create_collection(self) -> Collection:
+        if self.collection:
+            return self.collection
+
         schema = chromadb.Schema()
         schema.create_index(
-            config=SparseVectorIndexConfig(source_key=K.DOCUMENT, embedding_function=self.sparse_ef),
+            config=SparseVectorIndexConfig(
+                source_key=K.DOCUMENT, embedding_function=self.sparse_ef
+            ),
             key="sparse_embedding",
         )
-        return self.client.get_or_create_collection(
-            name=self.COLLECTION_NAME,
-            embedding_function=self.ef,
-            metadata={"description": "Database schema information for semantic search"},
+        schema.create_index(
+            config=VectorIndexConfig(source_key=K.DOCUMENT, embedding_function=self.ef),
         )
+        self.collection = self.client.get_or_create_collection(
+            name=self.COLLECTION_NAME,
+            metadata={"description": "Database schema information for semantic search"},
+            schema=schema,
+        )
+        return self.collection
 
     def index_table(
         self,
@@ -114,26 +125,32 @@ class ChromaService:
         source_id: str | None = None,
         n_results: int = 10,
     ) -> list[TableResult]:
-        where = {"source_id": source_id} if source_id else None
 
-        results = self.collection.query(
-            query_texts=[query],
-            n_results=n_results,
-            where=where,
+        rrf = Rrf(
+            [
+                Knn(query=query, return_rank=True),
+                Knn(query=query, key="sparse_embedding", return_rank=True),
+            ],
+            weights=[0.5, 0.5],
+            normalize=True,
         )
+
+        search = Search(
+            rank=rrf,
+            where={"source_id": source_id} if source_id else None,
+            limit=n_results,
+            select=["#document", "#metadata", "#score"],
+        )
+
+        results = self.collection.search(search)
 
         table_results = []
 
         if results["ids"] and results["ids"][0]:
             for i, doc_id in enumerate(results["ids"][0]):
                 metadata = results["metadatas"][0][i]
-                distance = results["distances"][0][i] if results["distances"] else None
+                score = results["scores"][0][i] if results["scores"] else None
                 document = results["documents"][0][i] if results["documents"] else ""
-
-                # Convert distance to similarity score (0-1, higher is better)
-                # ChromaDB uses L2 distance, smaller is better
-                # Convert to similarity: score = 1 / (1 + distance)
-                score = 1.0 / (1.0 + distance) if distance is not None else 0.5
 
                 # Parse column information from metadata
                 column_names = json.loads(metadata.get("column_names", "[]"))
