@@ -100,16 +100,20 @@ def evaluate_single_query(
     query: str,
     ground_truth: list[tuple[str, str]],
     top_k: int,
+    dense_weight: float | None = None,
+    sparse_weight: float | None = None,
 ) -> dict[str, Any]:
     """
     Evaluate a single query against ground truth.
-    
+
     Args:
         chroma_service: ChromaService instance
         query: Natural language query
         ground_truth: List of (database_id, table_id) tuples
         top_k: Number of top results to retrieve
-    
+        dense_weight: Weight for dense vector search (optional)
+        sparse_weight: Weight for sparse vector search (optional)
+
     Returns:
         Dict with keys:
         - retrieved: List of (database_id, table_id) tuples
@@ -120,7 +124,12 @@ def evaluate_single_query(
         - reciprocal_rank: Reciprocal rank of first relevant result (0 if none found)
     """
     # Search ChromaDB
-    results = chroma_service.search(query=query, n_results=top_k)
+    results = chroma_service.search(
+        query=query,
+        n_results=top_k,
+        dense_weight=dense_weight,
+        sparse_weight=sparse_weight,
+    )
 
     # Extract (database_id, table_id) pairs from results
     # ChromaService uses source_id for database_id and table_name for table_id
@@ -158,6 +167,8 @@ def evaluate_parallel(
     ground_truth_list: list[list[tuple[str, str]]],
     top_k: int,
     max_workers: int = 4,
+    dense_weight: float | None = None,
+    sparse_weight: float | None = None,
 ) -> list[dict[str, Any]]:
     """
     Evaluate multiple queries in parallel.
@@ -168,6 +179,8 @@ def evaluate_parallel(
         ground_truth_list: List of ground truth lists (one per query)
         top_k: Number of top results to retrieve
         max_workers: Number of parallel workers
+        dense_weight: Weight for dense vector search (optional)
+        sparse_weight: Weight for sparse vector search (optional)
 
     Returns:
         List of evaluation result dicts (one per query)
@@ -178,13 +191,15 @@ def evaluate_parallel(
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         # Submit all queries
         future_to_idx = {}
-        for idx, (query, ground_truth) in enumerate(zip(queries, ground_truth_list)):
+        for idx, (query, ground_truth) in enumerate(zip(queries, ground_truth_list, strict=False)):
             future = executor.submit(
                 evaluate_single_query,
                 chroma_service,
                 query,
                 ground_truth,
                 top_k,
+                dense_weight,
+                sparse_weight,
             )
             future_to_idx[future] = idx
 
@@ -206,10 +221,10 @@ def evaluate_parallel(
 def calculate_metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
     """
     Calculate aggregate metrics from evaluation results.
-    
+
     Args:
         results: List of evaluation result dicts from evaluate_parallel
-    
+
     Returns:
         Dict with aggregate metrics:
         - precision: Average precision across all queries

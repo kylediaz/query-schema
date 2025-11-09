@@ -124,14 +124,19 @@ class ChromaService:
         query: str,
         source_id: str | None = None,
         n_results: int = 10,
+        dense_weight: float | None = None,
+        sparse_weight: float | None = None,
     ) -> list[TableResult]:
+        # Use provided weights or fall back to settings
+        dense_w = dense_weight if dense_weight is not None else self.settings.rrf_dense_weight
+        sparse_w = sparse_weight if sparse_weight is not None else self.settings.rrf_sparse_weight
 
         rrf = Rrf(
             [
                 Knn(query=query, return_rank=True),
                 Knn(query=query, key="sparse_embedding", return_rank=True),
             ],
-            weights=[0.5, 0.5],
+            weights=[dense_w, sparse_w],
             normalize=True,
         )
 
@@ -147,7 +152,7 @@ class ChromaService:
         table_results = []
 
         if results["ids"] and results["ids"][0]:
-            for i, doc_id in enumerate(results["ids"][0]):
+            for i, _doc_id in enumerate(results["ids"][0]):
                 metadata = results["metadatas"][0][i]
                 score = results["scores"][0][i] if results["scores"] else None
                 document = results["documents"][0][i] if results["documents"] else ""
@@ -163,7 +168,7 @@ class ChromaService:
                         nullable=True,  # We don't store this in metadata for space
                         is_primary_key=False,  # Could be enhanced later
                     )
-                    for name, dtype in zip(column_names, data_types)
+                    for name, dtype in zip(column_names, data_types, strict=False)
                 ]
 
                 table_result = TableResult(

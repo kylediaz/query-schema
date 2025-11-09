@@ -2,7 +2,9 @@ from typing import Any, Literal
 
 from chromadb.api.types import Documents, Embeddings
 from chromadb.utils import embedding_functions
-from chromadb.utils.embedding_functions import ChromaCloudSpladeEmbeddingFunction
+from chromadb.utils.embedding_functions import (
+    HuggingFaceSparseEmbeddingFunction,
+)
 
 from api.config import Settings
 
@@ -50,4 +52,7 @@ def get_dense_embedding_function(
 ) -> embedding_functions.EmbeddingFunction:
     if settings.environment == "testing":
         return MockEmbeddingFunction()
-    return ChromaCloudSpladeEmbeddingFunction()
+    return HuggingFaceSparseEmbeddingFunction(
+        model_name="prithivida/Splade_PP_en_v1",
+        device="cpu"
+    )

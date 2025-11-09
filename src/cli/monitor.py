@@ -1,15 +1,11 @@
 import os
 import sys
-import time
 from datetime import datetime
 
 from dotenv import load_dotenv
-from rich.console import Console
-from rich.layout import Layout
-from rich.live import Live
-from rich.panel import Panel
-from rich.table import Table
-from rich.text import Text
+from textual.app import App, ComposeResult
+from textual.reactive import reactive
+from textual.widgets import DataTable, Footer, Header, Static
 
 from query_schema.client import QuerySchemaClient
 
@@ -18,6 +14,7 @@ load_dotenv()
 
 
 def format_datetime(dt: datetime | None) -> str:
+    """Format datetime as relative time string."""
     if dt is None:
         return "Never"
 
@@ -37,122 +34,204 @@ def format_datetime(dt: datetime | None) -> str:
         return f"{days}d ago"
 
 
-def get_status_style(status: str) -> str:
+def get_status_emoji(status: str) -> str:
+    """Get emoji for status."""
     status_map = {
-        "synced": "green",
-        "pending": "yellow",
-        "error": "red",
-        "syncing": "blue",
+        "synced": "✓",
+        "pending": "⏳",
+        "error": "✗",
+        "syncing": "⟳",
     }
-    return status_map.get(status.lower(), "white")
+    return status_map.get(status.lower(), "?")
 
 
-def create_sources_table(sources: list) -> Table:
-    table = Table(
-        title="Query Schema - Data Sources",
-        title_style="bold cyan",
-        show_header=True,
-        header_style="bold magenta",
-        border_style="blue",
-    )
+class InfoPanel(Static):
+    """Widget to display connection info and stats."""
 
-    table.add_column("ID", style="cyan", no_wrap=True, width=36)
-    table.add_column("Name", style="white", no_wrap=True)
-    table.add_column("Type", style="blue", no_wrap=True)
-    table.add_column("Status", style="white", no_wrap=True)
-    table.add_column("Tables", justify="right", style="yellow")
-    table.add_column("Created", style="white", no_wrap=True)
-    table.add_column("Last Synced", style="white", no_wrap=True)
+    source_count = reactive(0)
+    last_update = reactive(datetime.utcnow())
+    api_url = reactive("")
+    error_message = reactive("")
 
-    for source in sources:
-        status_style = get_status_style(source.status)
-        status_text = Text(source.status.upper(), style=status_style)
+    def render(self) -> str:
+        """Render the info panel."""
+        if self.error_message:
+            return f"[bold red]Error:[/bold red] {self.error_message}"
 
-        table.add_row(
-            source.id[:8] + "...",  # Truncate ID for display
-            source.name,
-            source.type,
-            status_text,
-            str(source.table_count),
-            format_datetime(source.created_at),
-            format_datetime(source.last_synced_at),
+        return f"""[bold cyan]Query Schema Monitor[/bold cyan]
+[dim]API:[/dim] {self.api_url}
+[dim]Sources:[/dim] {self.source_count}
+[dim]Last Update:[/dim] {self.last_update.strftime("%H:%M:%S")}"""
+
+
+class QuerySchemaMonitor(App):
+    """A Textual app to monitor Query Schema sources."""
+
+    CSS = """
+    Screen {
+        background: $surface;
+    }
+
+    InfoPanel {
+        height: 5;
+        padding: 1;
+        background: $panel;
+        border: solid $primary;
+        margin-bottom: 1;
+    }
+
+    DataTable {
+        height: 1fr;
+        border: solid $primary;
+    }
+
+    .status-synced {
+        color: $success;
+    }
+
+    .status-pending {
+        color: $warning;
+    }
+
+    .status-error {
+        color: $error;
+    }
+
+    .status-syncing {
+        color: $accent;
+    }
+    """
+
+    BINDINGS = [
+        ("r", "refresh", "Refresh"),
+        ("q", "quit", "Quit"),
+        ("s", "sync_selected", "Sync Selected"),
+    ]
+
+    def __init__(self, api_url: str):
+        super().__init__()
+        self.api_url = api_url
+        self.client = QuerySchemaClient(base_url=api_url, timeout=5.0)
+        self.info_panel = InfoPanel()
+
+    def compose(self) -> ComposeResult:
+        """Create child widgets for the app."""
+        yield Header(show_clock=True)
+        yield self.info_panel
+        yield DataTable(cursor_type="row")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        """Set up the application on mount."""
+        # Configure the data table
+        table = self.query_one(DataTable)
+        table.cursor_type = "row"
+        table.zebra_stripes = True
+
+        # Add columns
+        table.add_columns(
+            "Status",
+            "Name",
+            "Type",
+            "Tables",
+            "ID",
+            "Created",
+            "Last Synced",
         )
 
-    return table
+        # Set info panel
+        self.info_panel.api_url = self.api_url
 
+        # Initial data load
+        self.load_sources()
 
-def create_info_panel(source_count: int, last_update: datetime) -> Panel:
-    info_text = f"""
-[bold]Total Sources:[/bold] {source_count}
-[bold]Last Update:[/bold] {last_update.strftime("%Y-%m-%d %H:%M:%S")}
-[bold]Auto-refresh:[/bold] Every 2 seconds
+        # Set up auto-refresh every 2 seconds
+        self.set_interval(2.0, self.load_sources)
 
-[dim]Press 'r' to force refresh | Press 'q' or Ctrl+C to quit[/dim]
-"""
-    return Panel(
-        info_text.strip(),
-        title="Info",
-        border_style="green",
-    )
+    def load_sources(self) -> None:
+        """Load sources from API and update the table."""
+        try:
+            sources = self.client.get_sources()
+            self.info_panel.source_count = len(sources)
+            self.info_panel.last_update = datetime.utcnow()
+            self.info_panel.error_message = ""
+
+            # Update the data table
+            table = self.query_one(DataTable)
+            table.clear()
+
+            for source in sources:
+                # Format status with emoji
+                status_emoji = get_status_emoji(source.status)
+                status_text = f"{status_emoji} {source.status.upper()}"
+
+                # Add row with metadata
+                table.add_row(
+                    status_text,
+                    source.name,
+                    source.type,
+                    str(source.table_count),
+                    source.id[:8] + "...",  # Truncated ID
+                    format_datetime(source.created_at),
+                    format_datetime(source.last_synced_at),
+                    key=source.id,  # Store full ID as key
+                )
+
+        except Exception as e:
+            self.info_panel.error_message = f"Failed to load sources: {e}"
+            self.notify(f"Error: {e}", severity="error", timeout=5)
+
+    def action_refresh(self) -> None:
+        """Force refresh the data."""
+        self.notify("Refreshing data...", timeout=2)
+        self.load_sources()
+
+    def action_sync_selected(self) -> None:
+        """Sync the selected source."""
+        table = self.query_one(DataTable)
+
+        if table.cursor_row is None or table.cursor_row < 0:
+            self.notify("No source selected", severity="warning", timeout=3)
+            return
+
+        try:
+            # Get the row key (which is the full source ID)
+            row_key = table.get_row_at(table.cursor_row)
+            if row_key is None:
+                return
+
+            # The key is stored when we add the row
+            source_id = table.get_row_key_at_index(table.cursor_row)
+
+            self.notify(f"Syncing source {source_id[:8]}...", timeout=3)
+
+            # Call sync endpoint
+            self.client._http_client.patch(f"/sources/{source_id}/sync")
+
+            self.notify("Sync initiated successfully", severity="information", timeout=3)
+
+            # Refresh to show updated status
+            self.load_sources()
+
+        except Exception as e:
+            self.notify(f"Sync failed: {e}", severity="error", timeout=5)
+
+    def on_unmount(self) -> None:
+        """Clean up when app closes."""
+        self.client.close()
 
 
 def main():
+    """Entry point for the monitor CLI."""
     api_url = os.environ.get("API_URL", "http://localhost:8080")
 
-    console = Console()
-
     try:
-        client = QuerySchemaClient(base_url=api_url, timeout=5.0)
-
-        console.print("\n[bold cyan]Query Schema Monitor[/bold cyan]")
-        console.print(f"[dim]Connected to: {api_url}[/dim]\n")
-
-        try:
-            sources = client.get_sources()
-        except Exception as e:
-            console.print(f"[bold red]Error:[/bold red] Failed to connect to API: {e}")
-            console.print(f"[yellow]Make sure the API is running at {api_url}[/yellow]")
-            sys.exit(1)
-
-        layout = Layout()
-        layout.split_column(
-            Layout(name="info", size=7),
-            Layout(name="sources"),
-        )
-
-        def generate_display():
-            try:
-                sources = client.get_sources()
-                last_update = datetime.utcnow()
-
-                layout["info"].update(create_info_panel(len(sources), last_update))
-                layout["sources"].update(create_sources_table(sources))
-
-                return layout
-            except Exception as e:
-                error_text = Text(f"Error fetching data: {e!s}", style="bold red")
-                return Panel(error_text, title="Error", border_style="red")
-
-        with Live(
-            generate_display(),
-            console=console,
-            refresh_per_second=0.5,
-            screen=False,
-        ) as live:
-            try:
-                while True:
-                    time.sleep(2)
-                    live.update(generate_display())
-            except KeyboardInterrupt:
-                console.print("\n[yellow]Exiting...[/yellow]")
-
-        client.close()
-
+        app = QuerySchemaMonitor(api_url)
+        app.run()
     except KeyboardInterrupt:
-        console.print("\n[yellow]Exiting...[/yellow]")
         sys.exit(0)
     except Exception as e:
-        console.print(f"\n[bold red]Fatal error:[/bold red] {e}")
+        print(f"\nFatal error: {e}")
         sys.exit(1)
 
 

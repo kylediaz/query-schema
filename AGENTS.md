@@ -27,7 +27,7 @@ query-schema/
 │   │   ├── utils/         # Utilities
 │   │   ├── main.py        # Application entry point
 │   │   └── config.py      # Settings management
-│   └── cli/               # TUI monitor (Rich-based)
+│   └── cli/               # TUI monitor (Textual-based)
 ├── tests/                 # Integration tests (pytest)
 ├── docker/                # Dockerfile + postgres init.sql
 ├── docker-compose.yaml    # PostgreSQL service
@@ -43,7 +43,7 @@ query-schema/
 - **Vector DB**: ChromaDB Cloud with OpenAI embeddings (text-embedding-ada-002)
 - **Validation**: Pydantic 2.5+
 - **Testing**: pytest, httpx
-- **TUI**: Rich
+- **TUI**: Textual
 - **Dev Tools**: Docker, Docker Compose, Tilt, uv
 
 ## API Endpoints

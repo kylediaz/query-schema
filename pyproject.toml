@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.104.0",
     "uvicorn[standard]>=0.24.0",
-    "sqlalchemy>=2.0.0",  # Used for PostgreSQL connection in tests
+    "sqlalchemy>=2.0.0", # Used for PostgreSQL connection in tests
     "psycopg2-binary>=2.9.9",
     "chromadb>=1.3.0",
     "openai>=1.3.0",
@@ -19,10 +19,14 @@ dependencies = [
     "pydantic-settings>=2.1.0",
     "httpx>=0.25.0",
     "rich>=13.7.0",
+    "textual>=0.47.0",
     "python-dotenv>=1.0.0",
     "mcp[cli]>=1.2.0",
-    "datasets>=2.0.0",  # For loading HuggingFace TARGET benchmark datasets
-    "tqdm>=4.66.0",  # For progress bars in evaluation
+    "datasets>=2.0.0", # For loading HuggingFace TARGET benchmark datasets
+    "tqdm>=4.66.0", # For progress bars in evaluation
+    "transformers>=4.57.1",
+    "sentence-transformers>=5.1.2",
+    "ruff>=0.14.3",
 ]
 
 [project.optional-dependencies]

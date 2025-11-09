@@ -19,8 +19,10 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+.ruff_cache/
 
 # Virtual environments
+.venv/
 venv/
 env/
 ENV/
@@ -50,6 +52,7 @@ logs/
 .coverage
 htmlcov/
 .tox/
+weights_results.json
 
 # ChromaDB
 chroma_data/

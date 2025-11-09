@@ -19,6 +19,19 @@ class Settings(BaseSettings):
     chroma_api_key: str = Field(..., description="Chroma Cloud API key")
     chroma_tenant: str = Field(..., description="Chroma Cloud tenant ID")
     chroma_database: str = Field(..., description="Chroma Cloud database name")
+    # RRF (Reciprocal Rank Fusion) weights for hybrid search
+    rrf_dense_weight: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Weight for dense vector (semantic) search in RRF (0.0-1.0)",
+    )
+    rrf_sparse_weight: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Weight for sparse vector (keyword) search in RRF (0.0-1.0)",
+    )
 
     # API
     api_host: str = Field(default="0.0.0.0", description="API host")

@@ -90,6 +90,21 @@ def parse_args():
         action="store_true",
         help="Suppress progress bars",
     )
+    parser.add_argument(
+        "--tune-weights",
+        action="store_true",
+        help="Run evaluation with multiple weight combinations to find optimal weights",
+    )
+    parser.add_argument(
+        "--dense-weight",
+        type=float,
+        help="Dense vector weight for RRF (0.0-1.0). If not provided, uses config default.",
+    )
+    parser.add_argument(
+        "--sparse-weight",
+        type=float,
+        help="Sparse vector weight for RRF (0.0-1.0). If not provided, uses config default.",
+    )
     return parser.parse_args()
 
 
@@ -177,58 +192,146 @@ def main():
         mark_dataset_indexed(chroma_service, args.dataset, args.split, len(corpus))
 
     # Prepare queries and ground truth
-    print(
-        f"\nRunning retrieval evaluation (top_k={args.top_k}, workers={args.parallel_workers})..."
-    )
     query_texts = [q["query"] for q in queries]
     ground_truth_list = prepare_ground_truth(queries)
 
-    # Run evaluation
-    start_time = time.time()
-    results = evaluate_parallel(
-        chroma_service=chroma_service,
-        queries=query_texts,
-        ground_truth_list=ground_truth_list,
-        top_k=args.top_k,
-        max_workers=args.parallel_workers,
-    )
-    total_query_time = time.time() - start_time
+    # Run weight tuning or single evaluation
+    if args.tune_weights:
+        print(f"\nTuning RRF weights (top_k={args.top_k})...")
+        print("Testing weight combinations:")
 
-    # Calculate metrics
-    metrics = calculate_metrics(results)
+        # Define weight combinations to test
+        weight_combinations = [
+            (1.0, 0.0),  # Dense only
+            (0.9, 0.1),
+            (0.8, 0.2),
+            (0.7, 0.3),
+            (0.6, 0.4),
+            (0.5, 0.5),  # Equal weights
+            (0.4, 0.6),
+            (0.3, 0.7),
+            (0.2, 0.8),
+            (0.1, 0.9),
+            (0.0, 1.0),  # Sparse only
+        ]
 
-    # Print results
-    print(f"\nResults for {args.dataset} ({args.split}):")
-    print(f"  Precision@{args.top_k}: {metrics['precision']:.4f}")
-    print(f"  Recall@{args.top_k}: {metrics['recall']:.4f}")
-    print(f"  Capped Recall@{args.top_k}: {metrics['capped_recall']:.4f}")
-    print(f"  MRR (Mean Reciprocal Rank): {metrics['mrr']:.4f}")
-    print(f"\n  Total query time: {total_query_time:.1f}s")
-    print(f"  Avg query time: {total_query_time / len(query_texts):.4f}s")
-    print(f"  Queries/sec: {len(query_texts) / total_query_time:.1f}")
+        all_results = []
 
-    # Save detailed results if requested
-    if args.results_file:
-        output_data = {
-            "dataset": args.dataset,
-            "split": args.split,
-            "top_k": args.top_k,
-            "metrics": metrics,
-            "timing": {
-                "total_query_time": total_query_time,
-                "avg_query_time": total_query_time / len(query_texts),
-                "queries_per_sec": len(query_texts) / total_query_time,
-            },
-            "per_query_results": results,
-        }
+        for dense_w, sparse_w in weight_combinations:
+            print(f"\n  Testing dense={dense_w:.1f}, sparse={sparse_w:.1f}...")
+            start_time = time.time()
+            results = evaluate_parallel(
+                chroma_service=chroma_service,
+                queries=query_texts,
+                ground_truth_list=ground_truth_list,
+                top_k=args.top_k,
+                max_workers=args.parallel_workers,
+                dense_weight=dense_w,
+                sparse_weight=sparse_w,
+            )
+            query_time = time.time() - start_time
 
-        output_path = Path(args.results_file)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+            metrics = calculate_metrics(results)
+            metrics["dense_weight"] = dense_w
+            metrics["sparse_weight"] = sparse_w
+            metrics["query_time"] = query_time
 
-        with open(output_path, "w") as f:
-            json.dump(output_data, f, indent=2)
+            all_results.append(metrics)
 
-        print(f"\n✓ Saved detailed results to {output_path}")
+            # Print compact results
+            print(f"    Precision: {metrics['precision']:.4f} | "
+                  f"Recall: {metrics['recall']:.4f} | "
+                  f"MRR: {metrics['mrr']:.4f}")
+
+        # Print summary sorted by MRR
+        print("\n" + "="*80)
+        print("Weight Tuning Results (sorted by MRR):")
+        print("="*80)
+        sorted_results = sorted(all_results, key=lambda x: x["mrr"], reverse=True)
+
+        print(f"{'Dense':>6} | {'Sparse':>6} | {'Precision':>9} | {'Recall':>9} | {'MRR':>9} | {'Time (s)':>8}")
+        print("-" * 80)
+        for r in sorted_results:
+            print(f"{r['dense_weight']:>6.1f} | {r['sparse_weight']:>6.1f} | "
+                  f"{r['precision']:>9.4f} | {r['recall']:>9.4f} | "
+                  f"{r['mrr']:>9.4f} | {r['query_time']:>8.1f}")
+
+        # Save tuning results if requested
+        if args.results_file:
+            output_data = {
+                "dataset": args.dataset,
+                "split": args.split,
+                "top_k": args.top_k,
+                "weight_tuning_results": sorted_results,
+            }
+            with open(args.results_file, "w") as f:
+                json.dump(output_data, f, indent=2)
+            print(f"\nTuning results saved to {args.results_file}")
+
+    else:
+        # Single evaluation with specified or default weights
+        dense_w = args.dense_weight
+        sparse_w = args.sparse_weight
+
+        if dense_w is not None or sparse_w is not None:
+            print(f"\nRunning evaluation with dense={dense_w}, sparse={sparse_w} "
+                  f"(top_k={args.top_k}, workers={args.parallel_workers})...")
+        else:
+            print(f"\nRunning evaluation with default weights "
+                  f"(top_k={args.top_k}, workers={args.parallel_workers})...")
+
+        start_time = time.time()
+        results = evaluate_parallel(
+            chroma_service=chroma_service,
+            queries=query_texts,
+            ground_truth_list=ground_truth_list,
+            top_k=args.top_k,
+            max_workers=args.parallel_workers,
+            dense_weight=dense_w,
+            sparse_weight=sparse_w,
+        )
+        total_query_time = time.time() - start_time
+
+        # Calculate metrics
+        metrics = calculate_metrics(results)
+
+        # Print results
+        print(f"\nResults for {args.dataset} ({args.split}):")
+        if dense_w is not None or sparse_w is not None:
+            print(f"  Dense weight: {dense_w if dense_w is not None else 'default'}")
+            print(f"  Sparse weight: {sparse_w if sparse_w is not None else 'default'}")
+        print(f"  Precision@{args.top_k}: {metrics['precision']:.4f}")
+        print(f"  Recall@{args.top_k}: {metrics['recall']:.4f}")
+        print(f"  Capped Recall@{args.top_k}: {metrics['capped_recall']:.4f}")
+        print(f"  MRR (Mean Reciprocal Rank): {metrics['mrr']:.4f}")
+        print(f"\n  Total query time: {total_query_time:.1f}s")
+        print(f"  Avg query time: {total_query_time / len(query_texts):.4f}s")
+        print(f"  Queries/sec: {len(query_texts) / total_query_time:.1f}")
+
+        # Save detailed results if requested (for single evaluation only)
+        if args.results_file:
+            output_data = {
+                "dataset": args.dataset,
+                "split": args.split,
+                "top_k": args.top_k,
+                "dense_weight": dense_w,
+                "sparse_weight": sparse_w,
+                "metrics": metrics,
+                "timing": {
+                    "total_query_time": total_query_time,
+                    "avg_query_time": total_query_time / len(query_texts),
+                    "queries_per_sec": len(query_texts) / total_query_time,
+                },
+                "per_query_results": results,
+            }
+
+            output_path = Path(args.results_file)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+
+            with open(output_path, "w") as f:
+                json.dump(output_data, f, indent=2)
+
+            print(f"\n✓ Saved detailed results to {output_path}")
 
 
 if __name__ == "__main__":
