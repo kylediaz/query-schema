@@ -36,23 +36,24 @@ class MockEmbeddingFunction(embedding_functions.EmbeddingFunction):
         return
 
 
-def get_embedding_function(
-    environment: Literal["development", "testing", "production"],
-    openai_api_key: str,
-) -> embedding_functions.EmbeddingFunction:
-    if environment == "testing":
-        return MockEmbeddingFunction()
-    return embedding_functions.OpenAIEmbeddingFunction(
-        api_key=openai_api_key,
-        model_name="text-embedding-ada-002",
-    )
-
 def get_dense_embedding_function(
     settings: Settings,
+    model_name: str = "text-embedding-3-small",
+) -> embedding_functions.EmbeddingFunction:
+    if settings.environment == "testing":
+        return MockEmbeddingFunction()
+    return embedding_functions.OpenAIEmbeddingFunction(
+        api_key=settings.openai_api_key,
+        model_name=model_name,
+    )
+
+def get_sparse_embedding_function(
+    settings: Settings,
+    model_name: str = "prithivida/Splade_PP_en_v1",
 ) -> embedding_functions.EmbeddingFunction:
     if settings.environment == "testing":
         return MockEmbeddingFunction()
     return HuggingFaceSparseEmbeddingFunction(
-        model_name="prithivida/Splade_PP_en_v1",
+        model_name=model_name,
         device="cpu"
     )

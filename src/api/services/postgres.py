@@ -29,7 +29,7 @@ class TableInfo:
     primary_keys: list[str]
     foreign_keys: list[dict[str, str]]
 
-    def to_text_description(self) -> str:
+    def schema_description(self) -> str:
         """Convert table info to a rich text description for embedding.
 
         Returns:

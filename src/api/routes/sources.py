@@ -76,29 +76,12 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
             tables = extractor.extract_schemas()
             logger.info(f"Extracted {len(tables)} tables from source {source.id}")
 
-            # Index in ChromaDB
-            tables_data = []
-            for table in tables:
-                tables_data.append(
-                    {
-                        "source_id": source.id,
-                        "source_name": source.name,
-                        "table_schema": table.schema_name,
-                        "table_name": table.table_name,
-                        "description": table.to_text_description(),
-                        "columns": [
-                            {
-                                "name": col.name,
-                                "data_type": col.data_type,
-                                "is_nullable": col.is_nullable,
-                                "is_primary_key": col.is_primary_key,
-                            }
-                            for col in table.columns
-                        ],
-                    }
-                )
-
-            chroma_service.index_tables_batch(tables_data)
+            # Index in ChromaDB - ChromaService handles document generation
+            chroma_service.index_tables(
+                source_id=source.id,
+                source_name=source.name,
+                tables=tables,
+            )
             logger.info(f"Indexed {len(tables)} tables in ChromaDB")
 
             # Update source status
@@ -189,29 +172,12 @@ async def sync_source(source_id: str, app_request: Request):
             # Delete old entries from ChromaDB
             chroma_service.delete_source_tables(source.id)
 
-            # Index new data
-            tables_data = []
-            for table in tables:
-                tables_data.append(
-                    {
-                        "source_id": source.id,
-                        "source_name": source.name,
-                        "table_schema": table.schema_name,
-                        "table_name": table.table_name,
-                        "description": table.to_text_description(),
-                        "columns": [
-                            {
-                                "name": col.name,
-                                "data_type": col.data_type,
-                                "is_nullable": col.is_nullable,
-                                "is_primary_key": col.is_primary_key,
-                            }
-                            for col in table.columns
-                        ],
-                    }
-                )
-
-            chroma_service.index_tables_batch(tables_data)
+            # Index new data - ChromaService handles document generation
+            chroma_service.index_tables(
+                source_id=source.id,
+                source_name=source.name,
+                tables=tables,
+            )
 
             # Update source status
             source = db_service.update_source_sync_status(
