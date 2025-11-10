@@ -2,10 +2,15 @@
 
 Semantic search service for schemas.
 
-Extracts schema information from PostgreSQL databases and search them using natural language queries.
+![Claude using the schema-search MCP tool](docs/claude.png)
+
+Extracts and indexes tables and columns from a PostgreSQL databases and search them using natural language queries.
+
 Search is available through the API or an MCP.
 
 ## Quick Start
+
+Create a [.env](.env.template) file with your Chroma Cloud and OpenAI credentials
 
 ```bash
 # Start dev environment
@@ -22,4 +27,16 @@ curl -X POST http://localhost:8080/sources \
 
 # Add the MCP server to Claude
 claude mcp add query-schema --transport http http://127.0.0.1:8000/mcp
+```
+
+## Project
+
+```text
+query-schema/
+├── src/
+│   ├── api/               # FastAPI app
+│   ├── evals/             # TARGET benchmark evaluation tools
+│   └── mcp/               # MCP server
+├── tests/                 # run with `make test`
+└── Makefile               # Common commands
 ```
