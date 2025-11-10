@@ -161,7 +161,7 @@ def main():
 
     # Check if dataset is already indexed
     print("\nChecking ChromaDB collection metadata...")
-    already_indexed = is_dataset_indexed(chroma_service, args.dataset, args.split)
+    already_indexed = is_dataset_indexed(chroma_service)
 
     if args.reset_collection:
         print("Resetting ChromaDB collection...")
@@ -189,7 +189,7 @@ def main():
         print(f"✓ Indexing completed in {embedding_time:.1f}s")
 
         # Mark as indexed
-        mark_dataset_indexed(chroma_service, args.dataset, args.split, len(corpus))
+        mark_dataset_indexed(chroma_service)
 
     # Prepare queries and ground truth
     query_texts = [q["query"] for q in queries]

@@ -3,7 +3,7 @@
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from tqdm import tqdm
@@ -11,61 +11,27 @@ from tqdm import tqdm
 from api.services.chromadb import ChromaService
 from api.services.postgres import TableInfo
 
-# Version of conversion logic - increment if table conversion changes
-CONVERSION_VERSION = "1.0"
-
 
 def is_dataset_indexed(
     chroma_service: ChromaService,
-    dataset_name: str,
-    split: str,
 ) -> bool:
-    """
-    Check if a dataset is already indexed in ChromaDB via collection metadata.
-
-    Args:
-        chroma_service: ChromaService instance
-        dataset_name: Name of the dataset (e.g., 'fetaqa')
-        split: Data split (test, train, validation)
-
-    Returns:
-        True if the dataset is already indexed with matching metadata
-    """
     collection = chroma_service.collection
     metadata = collection.metadata or {}
 
     return (
-        metadata.get("indexed_dataset") == dataset_name
-        and metadata.get("indexed_split") == split
-        and metadata.get("conversion_version") == CONVERSION_VERSION
+        metadata.get("indexed_at") is not None
     )
 
 
 def mark_dataset_indexed(
     chroma_service: ChromaService,
-    dataset_name: str,
-    split: str,
-    num_tables: int,
 ) -> None:
-    """
-    Mark a dataset as indexed in ChromaDB collection metadata.
-
-    Args:
-        chroma_service: ChromaService instance
-        dataset_name: Name of the dataset
-        split: Data split
-        num_tables: Number of tables indexed
-    """
     collection = chroma_service.collection
-    collection.modify(
-        metadata={
-            "indexed_dataset": dataset_name,
-            "indexed_split": split,
-            "num_tables": num_tables,
-            "indexed_at": datetime.utcnow().isoformat() + "Z",
-            "conversion_version": CONVERSION_VERSION,
-        }
-    )
+    current_metadata: dict[str, Any] = collection.metadata or {}
+    new_metadata = {
+        "indexed_at": datetime.now(UTC).isoformat(),
+    } | current_metadata
+    collection.modify(metadata=new_metadata)
 
 
 def index_dataset(
@@ -73,17 +39,6 @@ def index_dataset(
     converted_tables: list[TableInfo],
     batch_size: int = 100,
 ) -> float:
-    """
-    Index converted tables into ChromaDB with batch processing.
-
-    Args:
-        chroma_service: ChromaService instance
-        converted_tables: List of TableInfo objects
-        batch_size: Number of tables to index per batch
-
-    Returns:
-        Time taken to index in seconds
-    """
     start_time = time.time()
 
     # Group tables by database (schema_name in TableInfo)

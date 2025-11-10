@@ -4,6 +4,7 @@ import pytest
 
 from api.services.postgres import ColumnInfo, TableInfo
 from evals.table_converter import (
+    convert_bird_table,
     convert_fetaqa_table,
     convert_single_table,
     convert_spider_table,
@@ -219,6 +220,34 @@ def fetaqa_table_entry():
     }
 
 
+@pytest.fixture
+def bird_table_entry():
+    """BIRD dataset table entry with rich metadata."""
+    return {
+        "table_id": "yearmonth",
+        "database_id": "debit_card_specializing",
+        "table": [
+            ["CustomerID", "Date", "Consumption"],
+            ["5", "201207", "528.3"],
+            ["5", "201302", "1598.28"],
+            ["6", "201203", "51.06"],
+        ],
+        "context": {
+            "column_descriptions": ["Customer ID", "Date", "consumption"],
+            "column_names_cleaned": ["Customer ID", "Date", "Consumption"],
+            "column_types": ["integer", "text", "real"],
+            "foreign_keys": [
+                {
+                    "column_name": "CustomerID",
+                    "referenced_column_name": "CustomerID",
+                    "referenced_table_name": "customers",
+                }
+            ],
+            "primary_key": ["CustomerID", "Date"],
+        },
+    }
+
+
 def test_convert_spider_table(spider_table_entry):
     """Test Spider-specific table conversion."""
     result = convert_spider_table(spider_table_entry)
@@ -280,6 +309,40 @@ def test_convert_fetaqa_table(fetaqa_table_entry):
     assert result.foreign_keys == []
 
 
+def test_convert_bird_table(bird_table_entry):
+    """Test BIRD-specific table conversion."""
+    result = convert_bird_table(bird_table_entry)
+
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "debit_card_specializing"
+    assert result.table_name == "yearmonth"
+    assert result.table_type == "BASE TABLE"
+
+    # Check columns - should use cleaned names and proper types
+    assert len(result.columns) == 3
+    assert result.columns[0].name == "Customer ID"
+    assert result.columns[0].data_type == "INTEGER"
+    assert result.columns[0].is_primary_key is True
+
+    assert result.columns[1].name == "Date"
+    assert result.columns[1].data_type == "TEXT"
+    assert result.columns[1].is_primary_key is True
+
+    assert result.columns[2].name == "Consumption"
+    assert result.columns[2].data_type == "REAL"
+    assert result.columns[2].is_primary_key is False
+
+    # Check primary keys (composite key)
+    assert result.primary_keys == ["CustomerID", "Date"]
+
+    # Check foreign keys
+    assert len(result.foreign_keys) == 1
+    assert result.foreign_keys[0]["column_name"] == "CustomerID"
+    assert result.foreign_keys[0]["foreign_table_name"] == "customers"
+    assert result.foreign_keys[0]["foreign_column_name"] == "CustomerID"
+    assert result.foreign_keys[0]["foreign_table_schema"] == "debit_card_specializing"
+
+
 def test_convert_table_by_dataset_spider(spider_table_entry):
     """Test dispatcher routes to Spider converter."""
     result = convert_table_by_dataset(spider_table_entry, "spider")
@@ -304,6 +367,16 @@ def test_convert_table_by_dataset_fetaqa(fetaqa_table_entry):
     assert isinstance(result, TableInfo)
     assert result.schema_name == "0"
     assert all(col.data_type == "TEXT" for col in result.columns)
+
+
+def test_convert_table_by_dataset_bird(bird_table_entry):
+    """Test dispatcher routes to BIRD converter."""
+    result = convert_table_by_dataset(bird_table_entry, "bird-validation")
+
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "debit_card_specializing"
+    assert result.columns[0].data_type == "INTEGER"
+    assert result.columns[2].data_type == "REAL"
 
 
 def test_convert_table_by_dataset_unsupported():
@@ -370,6 +443,22 @@ def test_fetaqa_table_empty():
     }
 
     result = convert_fetaqa_table(entry)
+
+    assert isinstance(result, TableInfo)
+    assert result.columns == []
+    assert result.primary_keys == []
+
+
+def test_bird_table_empty():
+    """Test BIRD converter with empty table."""
+    entry = {
+        "table_id": "empty",
+        "database_id": "test",
+        "table": [],
+        "context": {"column_types": [], "primary_key": []},
+    }
+
+    result = convert_bird_table(entry)
 
     assert isinstance(result, TableInfo)
     assert result.columns == []
