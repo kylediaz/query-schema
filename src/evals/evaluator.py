@@ -1,6 +1,7 @@
 """Evaluation logic for TARGET benchmark with ChromaDB metadata tracking."""
 
 import time
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 from tqdm import tqdm
 
 from api.services.chromadb import ChromaService
+from api.services.postgres import TableInfo
 
 # Version of conversion logic - increment if table conversion changes
 CONVERSION_VERSION = "1.0"
@@ -68,7 +70,7 @@ def mark_dataset_indexed(
 
 def index_dataset(
     chroma_service: ChromaService,
-    converted_tables: list[dict[str, Any]],
+    converted_tables: list[TableInfo],
     batch_size: int = 100,
 ) -> float:
     """
@@ -76,7 +78,7 @@ def index_dataset(
 
     Args:
         chroma_service: ChromaService instance
-        converted_tables: List of converted table dicts
+        converted_tables: List of TableInfo objects
         batch_size: Number of tables to index per batch
 
     Returns:
@@ -84,12 +86,23 @@ def index_dataset(
     """
     start_time = time.time()
 
-    # Index in batches
+    # Group tables by database (schema_name in TableInfo)
+    tables_by_db: dict[str, list[TableInfo]] = defaultdict(list)
+    for table in converted_tables:
+        tables_by_db[table.schema_name].append(table)
+
+    # Index in batches per database
     with tqdm(total=len(converted_tables), desc="Indexing tables") as pbar:
-        for i in range(0, len(converted_tables), batch_size):
-            batch = converted_tables[i : i + batch_size]
-            chroma_service.index_tables_batch(batch)
-            pbar.update(len(batch))
+        for database_id, tables in tables_by_db.items():
+            # Process each database's tables in batches
+            for i in range(0, len(tables), batch_size):
+                batch = tables[i : i + batch_size]
+                chroma_service.index_tables(
+                    source_id=database_id,
+                    source_name=database_id,
+                    tables=batch,
+                )
+                pbar.update(len(batch))
 
     elapsed_time = time.time() - start_time
     return elapsed_time

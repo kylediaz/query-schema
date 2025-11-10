@@ -77,7 +77,7 @@ class TestPostgresSchemaExtractor:
         assert products_table is not None
 
         # Generate description
-        description = products_table.to_text_description()
+        description = products_table.schema_description()
 
         assert isinstance(description, str)
         assert "ecommerce.products" in description

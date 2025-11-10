@@ -2,11 +2,14 @@
 
 import pytest
 
+from api.services.postgres import ColumnInfo, TableInfo
 from evals.table_converter import (
+    convert_fetaqa_table,
     convert_single_table,
-    convert_tables_batch,
+    convert_spider_table,
+    convert_table_by_dataset,
     extract_columns,
-    generate_table_description,
+    extract_foreign_keys,
 )
 
 # Test Fixtures
@@ -61,10 +64,11 @@ def test_extract_columns_basic(simple_table):
     columns = extract_columns(simple_table)
 
     assert len(columns) == 2
-    assert columns[0]["name"] == "name"
-    assert columns[0]["data_type"] == "TEXT"
-    assert columns[1]["name"] == "age"
-    assert columns[1]["data_type"] == "TEXT"
+    assert isinstance(columns[0], ColumnInfo)
+    assert columns[0].name == "name"
+    assert columns[0].data_type == "TEXT"
+    assert columns[1].name == "age"
+    assert columns[1].data_type == "TEXT"
 
 
 def test_extract_columns_empty(empty_table):
@@ -79,79 +83,9 @@ def test_extract_columns_single_column(single_column_table):
     columns = extract_columns(single_column_table)
 
     assert len(columns) == 1
-    assert columns[0]["name"] == "id"
-    assert columns[0]["data_type"] == "TEXT"
-
-
-# Tests for generate_table_description
-
-
-def test_generate_table_description_basic():
-    """Test basic description generation."""
-    columns = [
-        {"name": "name", "data_type": "TEXT"},
-        {"name": "age", "data_type": "TEXT"},
-    ]
-
-    description = generate_table_description(
-        table_id="table_001",
-        database_id="db_001",
-        columns=columns,
-    )
-
-    assert "table_001" in description
-    assert "db_001" in description
-    assert "name (TEXT)" in description
-    assert "age (TEXT)" in description
-
-
-def test_generate_table_description_with_context():
-    """Test description generation with context metadata."""
-    columns = [{"name": "country", "data_type": "TEXT"}]
-    context = {
-        "table_page_title": "2020 Olympics",
-        "table_section_title": "Medal Count",
-    }
-
-    description = generate_table_description(
-        table_id="olympics_medals",
-        database_id="sports_db",
-        columns=columns,
-        context=context,
-    )
-
-    assert "olympics_medals" in description
-    assert "sports_db" in description
-    assert "2020 Olympics" in description
-    assert "Medal Count" in description
-    assert "country (TEXT)" in description
-
-
-def test_generate_table_description_with_table_data():
-    """Test description includes row count when table data provided."""
-    columns = [{"name": "id", "data_type": "TEXT"}]
-    table = [["id"], ["1"], ["2"], ["3"]]
-
-    description = generate_table_description(
-        table_id="test",
-        database_id="test_db",
-        columns=columns,
-        table=table,
-    )
-
-    assert "3 rows" in description
-
-
-def test_generate_table_description_empty_columns():
-    """Test description with no columns."""
-    description = generate_table_description(
-        table_id="empty_table",
-        database_id="test_db",
-        columns=[],
-    )
-
-    assert "empty_table" in description
-    assert "test_db" in description
+    assert isinstance(columns[0], ColumnInfo)
+    assert columns[0].name == "id"
+    assert columns[0].data_type == "TEXT"
 
 
 # Tests for convert_single_table
@@ -161,14 +95,13 @@ def test_convert_single_table(table_entry_basic):
     """Test full conversion pipeline for single table."""
     result = convert_single_table(table_entry_basic)
 
-    assert result["source_id"] == "db_001"
-    assert result["source_name"] == "db_001"
-    assert result["table_schema"] == "db_001"
-    assert result["table_name"] == "table_001"
-    assert "description" in result
-    assert len(result["columns"]) == 2
-    assert result["columns"][0]["name"] == "name"
-    assert result["columns"][1]["name"] == "age"
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "db_001"
+    assert result.table_name == "table_001"
+    assert result.table_type == "BASE TABLE"
+    assert len(result.columns) == 2
+    assert result.columns[0].name == "name"
+    assert result.columns[1].name == "age"
 
 
 def test_convert_single_table_with_context(table_with_context):
@@ -182,10 +115,12 @@ def test_convert_single_table_with_context(table_with_context):
 
     result = convert_single_table(entry)
 
-    assert result["source_id"] == "sports_db"
-    assert result["table_name"] == "olympics_001"
-    assert "2020 Olympics" in result["description"]
-    assert "Medal Count" in result["description"]
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "sports_db"
+    assert result.table_name == "olympics_001"
+    # TableInfo.to_text_description() generates the description
+    description = result.schema_description()
+    assert "olympics_001" in description
 
 
 def test_convert_single_table_empty():
@@ -199,64 +134,10 @@ def test_convert_single_table_empty():
 
     result = convert_single_table(entry)
 
-    assert result["source_id"] == "test"
-    assert result["table_name"] == "empty"
-    assert result["columns"] == []
-
-
-# Tests for convert_tables_batch
-
-
-def test_convert_tables_batch():
-    """Test batch conversion of multiple tables."""
-    entries = [
-        {
-            "table_id": "table_001",
-            "database_id": "db_001",
-            "table": [["name", "age"], ["Alice", "30"]],
-            "context": {},
-        },
-        {
-            "table_id": "table_002",
-            "database_id": "db_002",
-            "table": [["city", "country"], ["Paris", "France"]],
-            "context": {},
-        },
-    ]
-
-    results = convert_tables_batch(entries)
-
-    assert len(results) == 2
-    assert results[0]["table_name"] == "table_001"
-    assert results[1]["table_name"] == "table_002"
-    assert results[0]["source_id"] == "db_001"
-    assert results[1]["source_id"] == "db_002"
-
-
-def test_convert_tables_batch_empty():
-    """Test batch conversion with empty list."""
-    results = convert_tables_batch([])
-
-    assert results == []
-
-
-def test_convert_tables_batch_with_batch_size():
-    """Test batch conversion respects batch_size parameter."""
-    entries = [
-        {
-            "table_id": f"table_{i:03d}",
-            "database_id": "db",
-            "table": [["col"]],
-            "context": {},
-        }
-        for i in range(10)
-    ]
-
-    # batch_size doesn't affect output, just kept for API consistency
-    results = convert_tables_batch(entries, batch_size=5)
-
-    assert len(results) == 10
-    assert all("table_" in r["table_name"] for r in results)
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "test"
+    assert result.table_name == "empty"
+    assert result.columns == []
 
 
 # Tests for conversion output format
@@ -266,22 +147,20 @@ def test_conversion_output_format(table_entry_basic):
     """Test that conversion output has all required fields."""
     result = convert_single_table(table_entry_basic)
 
-    # Check all required fields are present
-    required_fields = [
-        "source_id",
-        "source_name",
-        "table_schema",
-        "table_name",
-        "description",
-        "columns",
-    ]
-    for field in required_fields:
-        assert field in result, f"Missing required field: {field}"
+    # Check TableInfo has expected attributes
+    assert isinstance(result, TableInfo)
+    assert hasattr(result, "schema_name")
+    assert hasattr(result, "table_name")
+    assert hasattr(result, "table_type")
+    assert hasattr(result, "columns")
+    assert hasattr(result, "primary_keys")
+    assert hasattr(result, "foreign_keys")
 
-    # Check columns have correct structure
-    for col in result["columns"]:
-        assert "name" in col
-        assert "data_type" in col
+    # Check columns are ColumnInfo objects with correct structure
+    for col in result.columns:
+        assert isinstance(col, ColumnInfo)
+        assert hasattr(col, "name")
+        assert hasattr(col, "data_type")
 
 
 @pytest.mark.parametrize(
@@ -296,3 +175,202 @@ def test_extract_columns_parametrized(table_data, expected_col_count):
     """Test column extraction with various table sizes."""
     columns = extract_columns(table_data)
     assert len(columns) == expected_col_count
+
+
+# Tests for dataset-specific converters
+
+
+@pytest.fixture
+def spider_table_entry():
+    """Spider dataset table entry with rich metadata."""
+    return {
+        "table_id": "branch",
+        "database_id": "restaurant_bills",
+        "table": [
+            ["Branch_ID", "Manager", "Years_opened", "Location_of_office"],
+            ["1", "Ashby Lazale", "5", "Hartford"],
+            ["2", "Breton Robert", "4", "Waterbury"],
+        ],
+        "context": {
+            "column_descriptions": [],
+            "column_names_cleaned": ["branch id", "manager", "years opened", "location of office"],
+            "column_types": ["number", "text", "number", "text"],
+            "foreign_keys": [],
+            "primary_key": ["Branch_ID"],
+        },
+    }
+
+
+@pytest.fixture
+def fetaqa_table_entry():
+    """FetaQA dataset table entry with minimal metadata."""
+    return {
+        "table_id": "totto_source/dev_json/example-2205.json",
+        "database_id": "0",
+        "table": [
+            ["Year", "Title", "Role", "Channel"],
+            ["2015", "Kuch Toh Hai Tere Mere Darmiyaan", "Sanjana Kapoor", "Star Plus"],
+            ["2016", "Kuch Rang Pyar Ke Aise Bhi", "Khushi", "Sony TV"],
+        ],
+        "context": {
+            "table_page_title": "Shagun Sharma",
+            "table_section_title": "Television",
+        },
+    }
+
+
+def test_convert_spider_table(spider_table_entry):
+    """Test Spider-specific table conversion."""
+    result = convert_spider_table(spider_table_entry)
+
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "restaurant_bills"
+    assert result.table_name == "branch"
+    assert result.table_type == "BASE TABLE"
+
+    # Check columns
+    assert len(result.columns) == 4
+    assert result.columns[0].name == "Branch_ID"
+    assert result.columns[0].data_type == "NUMERIC"  # number -> NUMERIC
+    assert result.columns[0].is_primary_key is True
+
+    assert result.columns[1].name == "Manager"
+    assert result.columns[1].data_type == "TEXT"
+    assert result.columns[1].is_primary_key is False
+
+    assert result.columns[2].name == "Years_opened"
+    assert result.columns[2].data_type == "NUMERIC"
+
+    assert result.columns[3].name == "Location_of_office"
+    assert result.columns[3].data_type == "TEXT"
+
+    # Check primary keys
+    assert result.primary_keys == ["Branch_ID"]
+
+    # Check foreign keys
+    assert result.foreign_keys == []
+
+
+def test_convert_fetaqa_table(fetaqa_table_entry):
+    """Test FetaQA-specific table conversion."""
+    result = convert_fetaqa_table(fetaqa_table_entry)
+
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "0"
+    assert result.table_name == "totto_source/dev_json/example-2205.json"
+    assert result.table_type == "BASE TABLE"
+
+    # Check columns - all should be TEXT
+    assert len(result.columns) == 4
+    assert result.columns[0].name == "Year"
+    assert result.columns[0].data_type == "TEXT"
+    assert result.columns[0].is_primary_key is False
+
+    assert result.columns[1].name == "Title"
+    assert result.columns[1].data_type == "TEXT"
+
+    assert result.columns[2].name == "Role"
+    assert result.columns[2].data_type == "TEXT"
+
+    assert result.columns[3].name == "Channel"
+    assert result.columns[3].data_type == "TEXT"
+
+    # Check no primary keys or foreign keys
+    assert result.primary_keys == []
+    assert result.foreign_keys == []
+
+
+def test_convert_table_by_dataset_spider(spider_table_entry):
+    """Test dispatcher routes to Spider converter."""
+    result = convert_table_by_dataset(spider_table_entry, "spider")
+
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "restaurant_bills"
+    assert result.columns[0].data_type == "NUMERIC"
+
+
+def test_convert_table_by_dataset_spider_with_suffix(spider_table_entry):
+    """Test dispatcher handles spider dataset."""
+    result = convert_table_by_dataset(spider_table_entry, "spider")
+
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "restaurant_bills"
+
+
+def test_convert_table_by_dataset_fetaqa(fetaqa_table_entry):
+    """Test dispatcher routes to FetaQA converter."""
+    result = convert_table_by_dataset(fetaqa_table_entry, "fetaqa")
+
+    assert isinstance(result, TableInfo)
+    assert result.schema_name == "0"
+    assert all(col.data_type == "TEXT" for col in result.columns)
+
+
+def test_convert_table_by_dataset_unsupported():
+    """Test dispatcher raises NotImplementedError for unsupported datasets."""
+    entry = {
+        "table_id": "test",
+        "database_id": "test",
+        "table": [["col"]],
+        "context": {},
+    }
+
+    with pytest.raises(NotImplementedError) as exc_info:
+        convert_table_by_dataset(entry, "unsupported_dataset")
+
+    assert "unsupported_dataset" in str(exc_info.value)
+    assert "not supported" in str(exc_info.value)
+
+
+def test_spider_table_with_foreign_keys():
+    """Test Spider table with foreign key metadata."""
+    entry = {
+        "table_id": "order",
+        "database_id": "ecommerce",
+        "table": [["order_id", "customer_id"], ["1", "100"]],
+        "context": {
+            "column_types": ["number", "number"],
+            "primary_key": ["order_id"],
+            "foreign_keys": [["customer_id", "customer", "id"]],
+        },
+    }
+
+    result = convert_spider_table(entry)
+
+    assert len(result.foreign_keys) == 1
+    assert result.foreign_keys[0]["column_name"] == "customer_id"
+    assert result.foreign_keys[0]["foreign_table_name"] == "customer"
+    assert result.foreign_keys[0]["foreign_column_name"] == "id"
+    assert result.foreign_keys[0]["foreign_table_schema"] == "ecommerce"
+
+
+def test_spider_table_empty():
+    """Test Spider converter with empty table."""
+    entry = {
+        "table_id": "empty",
+        "database_id": "test",
+        "table": [],
+        "context": {"column_types": [], "primary_key": []},
+    }
+
+    result = convert_spider_table(entry)
+
+    assert isinstance(result, TableInfo)
+    assert result.columns == []
+    assert result.primary_keys == []
+
+
+def test_fetaqa_table_empty():
+    """Test FetaQA converter with empty table."""
+    entry = {
+        "table_id": "empty",
+        "database_id": "test",
+        "table": [],
+        "context": {},
+    }
+
+    result = convert_fetaqa_table(entry)
+
+    assert isinstance(result, TableInfo)
+    assert result.columns == []
+    assert result.primary_keys == []

@@ -24,6 +24,11 @@ help:
 	@echo "  make test-v        Run tests with verbose output"
 	@echo "  make test-cov      Run tests with coverage report"
 	@echo ""
+	@echo "Evaluation:"
+	@echo "  make eval          Run TARGET benchmark evaluation"
+	@echo "  make analyze       Analyze evaluation results for failures"
+	@echo "  make inspect       Inspect TARGET benchmark datasets"
+	@echo ""
 	@echo "Linting:"
 	@echo "  make lint          Run ruff linter"
 	@echo "  make lint-fix      Run ruff linter with auto-fix"
@@ -94,6 +99,90 @@ test-cov:
 	uv run pytest --cov=src --cov-report=term-missing --cov-report=html
 	@echo ""
 	@echo "Coverage report generated in htmlcov/index.html"
+
+# Evaluation
+eval:
+	@echo "Running TARGET benchmark evaluation..."
+	@echo "Usage: make eval DATASET=fetaqa SPLIT=test RESULTS=results.json"
+	@echo ""
+	@if [ -z "$(DATASET)" ]; then \
+		echo "Error: DATASET not specified. Example: make eval DATASET=fetaqa"; \
+		exit 1; \
+	fi
+	cd src && PYTHONPATH=. uv run python evals/run_eval.py \
+		--dataset $(DATASET) \
+		--split $(or $(SPLIT),test) \
+		--top-k $(or $(TOP_K),10) \
+		--results-file $(or $(RESULTS),../results.json) \
+		--parallel-workers $(or $(WORKERS),4)
+
+analyze:
+	@echo "Analyzing evaluation results for failures..."
+	@if [ -z "$(RESULTS)" ]; then \
+		echo "Usage: make analyze RESULTS=results.json"; \
+		echo ""; \
+		echo "Optional parameters:"; \
+		echo "  THRESHOLD=0.0    Recall threshold for failure (default: 0.0 = no correct tables)"; \
+		echo "  PARTIAL=1        Show partial failures (some but not all correct)"; \
+		echo "  LIMIT=10         Show only first N failures"; \
+		echo "  VERBOSE=1        Show all retrieved tables (not just top 5)"; \
+		echo "  SCHEMAS=1        Show table schemas and sample data"; \
+		echo ""; \
+		if [ -f "results.json" ]; then \
+			echo "Found results.json, analyzing..."; \
+			cd src && PYTHONPATH=. uv run python evals/analyze_failures.py --results-file ../results.json; \
+		else \
+			echo "Error: No results.json found. Please specify RESULTS=path/to/results.json"; \
+			exit 1; \
+		fi; \
+	else \
+		cd src && PYTHONPATH=. uv run python evals/analyze_failures.py \
+			--results-file ../$(RESULTS) \
+			$(if $(THRESHOLD),--failure-threshold $(THRESHOLD),) \
+			$(if $(PARTIAL),--show-partial,) \
+			$(if $(LIMIT),--limit $(LIMIT),) \
+			$(if $(VERBOSE),--verbose,) \
+			$(if $(SCHEMAS),--show-schemas,); \
+	fi
+
+inspect:
+	@echo "Inspecting TARGET benchmark datasets..."
+	@if [ -z "$(DATASET)" ]; then \
+		echo "Usage: make inspect DATASET=fetaqa [OPTIONS]"; \
+		echo ""; \
+		echo "List all datasets:"; \
+		echo "  make inspect LIST=1"; \
+		echo ""; \
+		echo "Inspect specific dataset:"; \
+		echo "  make inspect DATASET=fetaqa           # Show metadata"; \
+		echo "  make inspect DATASET=fetaqa ALL=1     # Show everything"; \
+		echo ""; \
+		echo "Options:"; \
+		echo "  DATASET=name       Dataset name (fetaqa, ottqa, spider, etc.)"; \
+		echo "  SPLIT=test         Data split (test, train, validation)"; \
+		echo "  N=5                Number of samples to show"; \
+		echo "  METADATA=1         Show metadata and schema"; \
+		echo "  CORPUS_STATS=1     Show corpus statistics"; \
+		echo "  QUERY_STATS=1      Show query statistics"; \
+		echo "  SAMPLES=1          Show sample queries"; \
+		echo "  TABLES=1           Show sample tables"; \
+		echo "  ALL=1              Show all information"; \
+		echo "  LIST=1             List all available datasets"; \
+		exit 1; \
+	fi; \
+	cd src && PYTHONPATH=. uv run python evals/inspect_datasets.py \
+		--dataset $(DATASET) \
+		$(if $(SPLIT),--split $(SPLIT),) \
+		$(if $(N),--n $(N),) \
+		$(if $(METADATA),--metadata,) \
+		$(if $(CORPUS_STATS),--corpus-stats,) \
+		$(if $(QUERY_STATS),--query-stats,) \
+		$(if $(SAMPLES),--sample-queries,) \
+		$(if $(TABLES),--sample-tables,) \
+		$(if $(ALL),--all,)
+
+inspect-list:
+	@cd src && PYTHONPATH=. uv run python evals/inspect_datasets.py --list
 
 # Linting
 lint:

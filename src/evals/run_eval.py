@@ -18,7 +18,7 @@ from evals.evaluator import (
     is_dataset_indexed,
     mark_dataset_indexed,
 )
-from evals.table_converter import convert_tables_batch
+from evals.table_converter import convert_table_by_dataset
 
 # Load environment variables from .env file into os.environ
 load_dotenv()
@@ -37,9 +37,7 @@ def parse_args():
             "fetaqa",
             "ottqa",
             "tabfact",
-            "spider-test",
-            "spider-train",
-            "spider-validation",
+            "spider",
             "bird-validation",
         ],
         help="Dataset name to evaluate",
@@ -159,7 +157,7 @@ def main():
 
     # Initialize ChromaService
     settings = Settings()
-    chroma_service = ChromaService(settings)
+    chroma_service = ChromaService(settings, namespace=f'{args.dataset}_{args.split}')
 
     # Check if dataset is already indexed
     print("\nChecking ChromaDB collection metadata...")
@@ -182,7 +180,9 @@ def main():
         print("✓ Skipping indexing (use --reset-collection to re-index)")
     else:
         print(f"\nConverting {len(corpus)} tables to query-schema format...")
-        converted_tables = convert_tables_batch(list(corpus))
+        converted_tables = [
+            convert_table_by_dataset(entry, args.dataset) for entry in corpus
+        ]
 
         print(f"Indexing {len(converted_tables)} tables into ChromaDB...")
         embedding_time = index_dataset(chroma_service, converted_tables, args.batch_size)

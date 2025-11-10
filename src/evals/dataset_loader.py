@@ -18,21 +18,13 @@ DATASET_PATHS = {
         "corpus": "target-benchmark/tabfact-corpus",
         "queries": "target-benchmark/tabfact-queries",
     },
-    "spider-test": {
-        "corpus": "target-benchmark/spider-corpus-test",
-        "queries": "target-benchmark/spider-queries-test",
-    },
-    "spider-train": {
-        "corpus": "target-benchmark/spider-corpus-train",
-        "queries": "target-benchmark/spider-queries-train",
-    },
-    "spider-validation": {
-        "corpus": "target-benchmark/spider-corpus-validation",
-        "queries": "target-benchmark/spider-queries-validation",
+    "spider": {
+        "corpus": "target-benchmark/spider-corpus",
+        "queries": "target-benchmark/spider-queries",
     },
     "bird-validation": {
-        "corpus": "target-benchmark/bird-corpus-validation",
-        "queries": "target-benchmark/bird-queries-validation",
+        "corpus": "target-benchmark/bird-corpus",
+        "queries": "target-benchmark/bird-queries",
     },
     "gittables": {
         "corpus": "target-benchmark/gittables-corpus",

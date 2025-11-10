@@ -27,7 +27,9 @@ query-schema/
 │   │   ├── utils/         # Utilities
 │   │   ├── main.py        # Application entry point
 │   │   └── config.py      # Settings management
-│   └── cli/               # TUI monitor (Textual-based)
+│   ├── cli/               # TUI monitor (Textual-based)
+│   ├── evals/             # TARGET benchmark evaluation tools
+│   └── mcp/               # MCP server for Claude Desktop integration
 ├── tests/                 # Integration tests (pytest)
 ├── docker/                # Dockerfile + postgres init.sql
 ├── docker-compose.yaml    # PostgreSQL service
@@ -148,6 +150,84 @@ docker-compose up -d    # Start services first
 uv run pytest           # Run all tests
 uv run pytest -v        # Verbose output
 make test               # Via Makefile
+```
+
+## Evaluation (TARGET Benchmark)
+
+Query Schema includes evaluation tools for running and analyzing TARGET benchmark datasets.
+
+### Running Evaluations
+
+```bash
+# Run evaluation on a dataset
+make eval DATASET=fetaqa SPLIT=test RESULTS=results.json
+
+# With custom parameters
+make eval DATASET=ottqa TOP_K=20 WORKERS=8
+
+# Direct command
+cd src && PYTHONPATH=. uv run python evals/run_eval.py \
+  --dataset fetaqa \
+  --split test \
+  --top-k 10 \
+  --results-file ../results.json \
+  --parallel-workers 4
+
+# Available datasets: fetaqa, ottqa, tabfact, spider, bird-validation
+```
+
+### Analyzing Failures
+
+After running an evaluation, analyze which queries failed:
+
+```bash
+# Analyze results.json (auto-detects if present in project root)
+make analyze
+
+# Specify results file
+make analyze RESULTS=results.json
+
+# Show only first 10 failures
+make analyze RESULTS=results.json LIMIT=10
+
+# Show partial failures (some but not all correct tables found)
+make analyze RESULTS=results.json PARTIAL=1
+
+# Show all retrieved tables (not just top 5)
+make analyze RESULTS=results.json VERBOSE=1
+
+# Show table schemas and sample data
+make analyze RESULTS=results.json SCHEMAS=1
+
+# Direct command
+cd src && PYTHONPATH=. uv run python evals/analyze_failures.py \
+  --results-file ../results.json \
+  --limit 10 \
+  --show-partial \
+  --verbose \
+  --show-schemas
+
+# Save failures to JSON
+cd src && PYTHONPATH=. uv run python evals/analyze_failures.py \
+  --results-file ../results.json \
+  --save-to ../failures.json
+```
+
+### Failure Analysis Output
+
+The analyzer displays:
+- Query text
+- Expected tables (ground truth)
+- Actually retrieved tables (with rankings)
+- Recall and reciprocal rank metrics
+- Success/failure status for each query
+
+Example output:
+```
+Query #42 (FAILED - 0/2 correct tables)
+Query: What is the population of Berlin?
+Expected: [("db1", "cities"), ("db1", "populations")]
+Retrieved: [("db2", "countries"), ("db3", "regions"), ...]
 ```
 
 ## Python Client Usage
