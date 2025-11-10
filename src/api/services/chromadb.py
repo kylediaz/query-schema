@@ -67,7 +67,7 @@ class ChromaSearchSettings(BaseModel):
 
 DEFAULT_CHROMA_INGESTION_SETTINGS = ChromaIngestionSettings(
     document_generation_strategy="schema",
-    dense_embedding_model="text-embedding-3-small",
+    dense_embedding_model="text-embedding-3-large",
     sparse_embedding_model="prithivida/Splade_PP_en_v1",
 )
 
@@ -231,15 +231,15 @@ class ChromaService:
 
         rrf = Rrf(
             [
-                Knn(query=query, limit=top_k, return_rank=True),
-                #Knn(query=query, key="sparse_embedding", return_rank=True),
+                Knn(query=self.ef(query)[0], limit=top_k*3, return_rank=True),
+                Knn(query=self.sparse_ef(query)[0], key="sparse_embedding", limit=top_k*3, return_rank=True),
             ],
-            weights=[d_weight], #, s_weight],
+            weights=[d_weight, s_weight],
             normalize=True,
         )
 
         search = Search(
-            rank=Knn(query=self.ef(query)[0], limit=top_k, return_rank=True),
+            rank=rrf,
             where={"source_id": source_id} if source_id else None,
             limit=top_k,
             select=["#document", "#metadata", "#score"],

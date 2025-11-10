@@ -42,10 +42,16 @@ def get_dense_embedding_function(
 ) -> embedding_functions.EmbeddingFunction:
     if settings.environment == "testing":
         return MockEmbeddingFunction()
-    return embedding_functions.OpenAIEmbeddingFunction(
-        api_key=settings.openai_api_key,
-        model_name=model_name,
-    )
+    if model_name == "text-embedding-3-small":
+        return embedding_functions.OpenAIEmbeddingFunction(
+            api_key=settings.openai_api_key,
+            model_name="text-embedding-3-small",
+        )
+    elif model_name == "text-embedding-3-large":
+        return embedding_functions.OpenAIEmbeddingFunction(
+            api_key=settings.openai_api_key,
+            model_name="text-embedding-3-large"
+        )
 
 def get_sparse_embedding_function(
     settings: Settings,

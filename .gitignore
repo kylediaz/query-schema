@@ -53,6 +53,7 @@ logs/
 htmlcov/
 .tox/
 weights_results.json
+results.json
 
 # ChromaDB
 chroma_data/
