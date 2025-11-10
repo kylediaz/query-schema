@@ -1,9 +1,11 @@
 """Unit tests for evaluator functions."""
 
+import pytest
 
 from evals.evaluator import calculate_metrics
 
 
+@pytest.mark.unit
 def test_calculate_metrics_single_table_queries():
     """Test metrics calculation for single-table queries."""
     # Simulate 3 queries, each with 1 ground truth table
@@ -43,6 +45,7 @@ def test_calculate_metrics_single_table_queries():
     assert abs(metrics["mrr"] - 0.4444) < 0.0001
 
 
+@pytest.mark.unit
 def test_calculate_metrics_perfect_mrr():
     """Test MRR when all queries find correct table at rank 1."""
     results = [
@@ -68,6 +71,7 @@ def test_calculate_metrics_perfect_mrr():
     assert metrics["recall"] == 1.0  # 2/2
 
 
+@pytest.mark.unit
 def test_calculate_metrics_zero_mrr():
     """Test MRR when no queries find correct table."""
     results = [
@@ -93,6 +97,7 @@ def test_calculate_metrics_zero_mrr():
     assert metrics["recall"] == 0.0
 
 
+@pytest.mark.unit
 def test_calculate_metrics_multi_table_queries():
     """Test metrics for multi-table queries."""
     results = [
@@ -125,6 +130,7 @@ def test_calculate_metrics_multi_table_queries():
     assert metrics["mrr"] == 0.75
 
 
+@pytest.mark.unit
 def test_calculate_metrics_empty_results():
     """Test metrics with empty results list."""
     metrics = calculate_metrics([])

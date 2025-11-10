@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 
+@pytest.mark.integration
 class TestSourcesAPI:
     """Tests for source management endpoints."""
 
@@ -123,6 +124,7 @@ class TestSourcesAPI:
         assert response.status_code == 404
 
 
+@pytest.mark.integration
 class TestSearchAPI:
     """Tests for search endpoint."""
 
@@ -209,6 +211,7 @@ class TestSearchAPI:
         assert response.status_code == 422  # Validation error
 
 
+@pytest.mark.integration
 class TestHealthEndpoints:
     @pytest.mark.usefixtures("wait_for_services")
     def test_root_endpoint(self, http_client: httpx.Client):

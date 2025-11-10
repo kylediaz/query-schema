@@ -51,6 +51,10 @@ query_schema = ["py.typed"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-v --cov=src --cov-report=term-missing"
+markers = [
+    "integration: marks tests that require external services (postgres, chromadb, api server)",
+    "unit: marks tests that have no external dependencies",
+]
 
 [tool.ruff]
 line-length = 100

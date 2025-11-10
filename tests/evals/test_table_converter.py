@@ -61,6 +61,7 @@ def bird_table_entry():
     }
 
 
+@pytest.mark.unit
 def test_convert_spider_table(spider_table_entry):
     """Test Spider-specific table conversion."""
     result = convert_spider_table(spider_table_entry)
@@ -93,6 +94,7 @@ def test_convert_spider_table(spider_table_entry):
     assert result.foreign_keys == []
 
 
+@pytest.mark.unit
 def test_convert_bird_table(bird_table_entry):
     """Test BIRD-specific table conversion."""
     result = convert_bird_table(bird_table_entry)
@@ -127,6 +129,7 @@ def test_convert_bird_table(bird_table_entry):
     assert result.foreign_keys[0]["foreign_table_schema"] == "debit_card_specializing"
 
 
+@pytest.mark.unit
 def test_convert_table_by_dataset_spider(spider_table_entry):
     """Test dispatcher routes to Spider converter."""
     result = convert_table_by_dataset(spider_table_entry, "spider")
@@ -136,6 +139,7 @@ def test_convert_table_by_dataset_spider(spider_table_entry):
     assert result.columns[0].data_type == "NUMERIC"
 
 
+@pytest.mark.unit
 def test_convert_table_by_dataset_bird(bird_table_entry):
     """Test dispatcher routes to BIRD converter."""
     result = convert_table_by_dataset(bird_table_entry, "bird-validation")
@@ -146,6 +150,7 @@ def test_convert_table_by_dataset_bird(bird_table_entry):
     assert result.columns[2].data_type == "REAL"
 
 
+@pytest.mark.unit
 def test_convert_table_by_dataset_unsupported():
     """Test dispatcher raises NotImplementedError for unsupported datasets."""
     entry = {
@@ -162,6 +167,7 @@ def test_convert_table_by_dataset_unsupported():
     assert "not supported" in str(exc_info.value)
 
 
+@pytest.mark.unit
 def test_spider_table_with_foreign_keys():
     """Test Spider table with foreign key metadata."""
     entry = {
@@ -184,6 +190,7 @@ def test_spider_table_with_foreign_keys():
     assert result.foreign_keys[0]["foreign_table_schema"] == "ecommerce"
 
 
+@pytest.mark.unit
 def test_spider_table_empty():
     """Test Spider converter with empty table."""
     entry = {
@@ -200,6 +207,7 @@ def test_spider_table_empty():
     assert result.primary_keys == []
 
 
+@pytest.mark.unit
 def test_bird_table_empty():
     """Test BIRD converter with empty table."""
     entry = {

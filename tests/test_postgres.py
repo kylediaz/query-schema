@@ -5,6 +5,7 @@ import pytest
 from api.services.postgres import PostgresSchemaExtractor
 
 
+@pytest.mark.integration
 @pytest.mark.usefixtures("wait_for_services")
 class TestPostgresSchemaExtractor:
     """Tests for PostgreSQL schema extraction service."""

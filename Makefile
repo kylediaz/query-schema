@@ -21,6 +21,8 @@ help:
 	@echo ""
 	@echo "Testing:"
 	@echo "  make test          Run all tests"
+	@echo "  make test-unit     Run only unit tests (no external dependencies)"
+	@echo "  make test-integration  Run only integration tests (requires services)"
 	@echo "  make test-v        Run tests with verbose output"
 	@echo "  make test-cov      Run tests with coverage report"
 	@echo ""
@@ -89,6 +91,19 @@ docs:
 test:
 	@echo "Running tests..."
 	uv run pytest
+
+test-unit:
+	@echo "Running unit tests (no external dependencies)..."
+	@echo "These tests do NOT require PostgreSQL, ChromaDB, or API server"
+	@echo ""
+	uv run pytest -m "not integration" -v --no-cov
+
+test-integration:
+	@echo "Running integration tests..."
+	@echo "These tests REQUIRE PostgreSQL and ChromaDB to be running"
+	@echo "Start services with: make services"
+	@echo ""
+	uv run pytest -m "integration" -v
 
 test-v:
 	@echo "Running tests with verbose output..."
