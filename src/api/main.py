@@ -80,5 +80,5 @@ def get_db_service() -> DatabaseService:
 
 def get_chroma_service() -> ChromaService:
     if chroma_service is None:
-        raise RuntimeError("ChromaDB service not initialized")
+        raise RuntimeError("Chroma service not initialized")
     return chroma_service

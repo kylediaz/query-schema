@@ -6,18 +6,6 @@ from datasets import Dataset, load_dataset
 
 # Map dataset names to HuggingFace paths
 DATASET_PATHS = {
-    "fetaqa": {
-        "corpus": "target-benchmark/fetaqa-corpus",
-        "queries": "target-benchmark/fetaqa-queries",
-    },
-    "ottqa": {
-        "corpus": "target-benchmark/ottqa-corpus",
-        "queries": "target-benchmark/ottqa-queries",
-    },
-    "tabfact": {
-        "corpus": "target-benchmark/tabfact-corpus",
-        "queries": "target-benchmark/tabfact-queries",
-    },
     "spider": {
         "corpus": "target-benchmark/spider-corpus",
         "queries": "target-benchmark/spider-queries",
@@ -25,10 +13,6 @@ DATASET_PATHS = {
     "bird-validation": {
         "corpus": "target-benchmark/bird-corpus",
         "queries": "target-benchmark/bird-queries",
-    },
-    "gittables": {
-        "corpus": "target-benchmark/gittables-corpus",
-        "queries": None,  # Needle-in-haystack dataset, no queries
     },
 }
 
@@ -38,7 +22,7 @@ def get_dataset_paths(dataset_name: str) -> tuple[str, str | None]:
     Map dataset name to HuggingFace paths.
 
     Args:
-        dataset_name: Name of the dataset (e.g., 'fetaqa', 'ottqa')
+        dataset_name: Name of the dataset (e.g., 'spider', 'bird-validation')
 
     Returns:
         Tuple of (corpus_path, queries_path)
@@ -63,18 +47,17 @@ def load_target_dataset(
     Load a TARGET benchmark dataset from HuggingFace Hub.
 
     Args:
-        dataset_name: Name of the dataset (e.g., 'fetaqa', 'ottqa')
+        dataset_name: Name of the dataset (e.g., 'spider', 'bird-validation')
         split: Data split to load (test, train, or validation)
 
     Returns:
         Tuple of (corpus_dataset, queries_dataset)
-        queries_dataset can be None for needle-in-haystack datasets
 
     Raises:
         ValueError: If dataset name is not recognized
 
     Example:
-        >>> corpus, queries = load_target_dataset("fetaqa", "test")
+        >>> corpus, queries = load_target_dataset("spider", "test")
         >>> print(f"Loaded {len(corpus)} tables and {len(queries)} queries")
     """
     corpus_path, queries_path = get_dataset_paths(dataset_name)

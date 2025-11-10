@@ -1,4 +1,4 @@
-"""Evaluation logic for TARGET benchmark with ChromaDB metadata tracking."""
+"""Evaluation logic for TARGET benchmark."""
 
 import time
 from collections import defaultdict
@@ -68,8 +68,6 @@ def evaluate_single_query(
     query: str,
     ground_truth: list[tuple[str, str]],
     top_k: int,
-    dense_weight: float | None = None,
-    sparse_weight: float | None = None,
 ) -> dict[str, Any]:
     """
     Evaluate a single query against ground truth.
@@ -79,8 +77,6 @@ def evaluate_single_query(
         query: Natural language query
         ground_truth: List of (database_id, table_id) tuples
         top_k: Number of top results to retrieve
-        dense_weight: Weight for dense vector search (optional)
-        sparse_weight: Weight for sparse vector search (optional)
 
     Returns:
         Dict with keys:
@@ -91,12 +87,10 @@ def evaluate_single_query(
         - num_ground_truth: Total ground truth tables
         - reciprocal_rank: Reciprocal rank of first relevant result (0 if none found)
     """
-    # Search ChromaDB
+    # Search Chroma
     results = chroma_service.search(
         query=query,
         n_results=top_k,
-        dense_weight=dense_weight,
-        sparse_weight=sparse_weight,
     )
 
     # Extract (database_id, table_id) pairs from results
@@ -135,8 +129,6 @@ def evaluate_parallel(
     ground_truth_list: list[list[tuple[str, str]]],
     top_k: int,
     max_workers: int = 4,
-    dense_weight: float | None = None,
-    sparse_weight: float | None = None,
 ) -> list[dict[str, Any]]:
     """
     Evaluate multiple queries in parallel.
@@ -147,8 +139,6 @@ def evaluate_parallel(
         ground_truth_list: List of ground truth lists (one per query)
         top_k: Number of top results to retrieve
         max_workers: Number of parallel workers
-        dense_weight: Weight for dense vector search (optional)
-        sparse_weight: Weight for sparse vector search (optional)
 
     Returns:
         List of evaluation result dicts (one per query)
@@ -166,8 +156,6 @@ def evaluate_parallel(
                 query,
                 ground_truth,
                 top_k,
-                dense_weight,
-                sparse_weight,
             )
             future_to_idx[future] = idx
 

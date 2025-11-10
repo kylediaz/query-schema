@@ -16,7 +16,6 @@ from api.services.database import DatabaseService
 def test_env_vars():
     """Set up test environment variables."""
     os.environ["ENVIRONMENT"] = "testing"
-    os.environ["CHROMADB_HOST"] = "http://localhost:8000"
     os.environ["API_HOST"] = "0.0.0.0"
     os.environ["API_PORT"] = "8080"
 
@@ -47,7 +46,7 @@ def db_service() -> Generator[DatabaseService, None, None]:
 
 @pytest.fixture(scope="function")
 def chroma_service(test_env_vars) -> Generator[ChromaService, None, None]:
-    """Create a test ChromaDB service and clean up after."""
+    """Create a test Chroma service and clean up after."""
     from api.config import get_settings
 
     settings = get_settings()
@@ -86,7 +85,7 @@ def wait_for_services(postgres_connection_string: str, api_base_url: str):
                 pytest.skip("PostgreSQL is not available")
             time.sleep(1)
 
-    # Wait for ChromaDB
+    # Wait for Chroma
     for i in range(max_retries):
         try:
             response = httpx.get("http://localhost:8000/api/v1/heartbeat", timeout=5.0)
@@ -94,7 +93,7 @@ def wait_for_services(postgres_connection_string: str, api_base_url: str):
                 break
         except Exception:
             if i == max_retries - 1:
-                pytest.skip("ChromaDB is not available")
+                pytest.skip("Chroma is not available")
             time.sleep(1)
 
     # Wait for API server

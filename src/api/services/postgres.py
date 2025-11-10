@@ -9,8 +9,6 @@ from psycopg2.extras import RealDictCursor
 
 @dataclass
 class ColumnInfo:
-    """Information about a database column."""
-
     name: str
     data_type: str
     is_nullable: bool
@@ -20,8 +18,6 @@ class ColumnInfo:
 
 @dataclass
 class TableInfo:
-    """Information about a database table."""
-
     schema_name: str
     table_name: str
     table_type: str
@@ -30,11 +26,6 @@ class TableInfo:
     foreign_keys: list[dict[str, str]]
 
     def schema_description(self) -> str:
-        """Convert table info to a rich text description for embedding.
-
-        Returns:
-            Formatted text description
-        """
         lines = [
             f"Table: {self.schema_name}.{self.table_name}",
             f"Type: {self.table_type}",
@@ -75,11 +66,6 @@ class PostgresSchemaExtractor:
         self.connection_string = connection_string
 
     def _get_connection(self) -> Any:
-        """Create a database connection.
-
-        Returns:
-            psycopg2 connection
-        """
         return psycopg2.connect(self.connection_string)
 
     def extract_schemas(self) -> list[TableInfo]:
@@ -122,14 +108,6 @@ class PostgresSchemaExtractor:
             return result
 
     def _get_tables(self, conn: Any) -> list[dict[str, str]]:
-        """Get all tables from the database.
-
-        Args:
-            conn: Database connection
-
-        Returns:
-            List of table dictionaries
-        """
         query = """
             SELECT table_schema, table_name, table_type
             FROM information_schema.tables
@@ -142,16 +120,6 @@ class PostgresSchemaExtractor:
             return cur.fetchall()
 
     def _get_columns(self, conn: Any, schema_name: str, table_name: str) -> list[ColumnInfo]:
-        """Get columns for a specific table.
-
-        Args:
-            conn: Database connection
-            schema_name: Schema name
-            table_name: Table name
-
-        Returns:
-            List of column information
-        """
         query = """
             SELECT 
                 column_name,
@@ -178,16 +146,6 @@ class PostgresSchemaExtractor:
             ]
 
     def _get_primary_keys(self, conn: Any, schema_name: str, table_name: str) -> list[str]:
-        """Get primary key columns for a table.
-
-        Args:
-            conn: Database connection
-            schema_name: Schema name
-            table_name: Table name
-
-        Returns:
-            List of primary key column names
-        """
         query = """
             SELECT kcu.column_name
             FROM information_schema.table_constraints tc
@@ -207,16 +165,6 @@ class PostgresSchemaExtractor:
     def _get_foreign_keys(
         self, conn: Any, schema_name: str, table_name: str
     ) -> list[dict[str, str]]:
-        """Get foreign key constraints for a table.
-
-        Args:
-            conn: Database connection
-            schema_name: Schema name
-            table_name: Table name
-
-        Returns:
-            List of foreign key information dictionaries
-        """
         query = """
             SELECT
                 kcu.column_name,

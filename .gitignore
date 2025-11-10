@@ -55,7 +55,7 @@ htmlcov/
 weights_results.json
 results.json
 
-# ChromaDB
+# Chroma
 chroma_data/
 
 # macOS

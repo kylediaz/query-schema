@@ -20,7 +20,7 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
     This endpoint:
     1. Validates and stores the source in SQLite
     2. Connects to the database and extracts schema information
-    3. Generates embeddings and indexes tables in ChromaDB
+    3. Generates embeddings and indexes tables in Chroma
 
     Args:
         request: Source creation request
@@ -76,13 +76,13 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
             tables = extractor.extract_schemas()
             logger.info(f"Extracted {len(tables)} tables from source {source.id}")
 
-            # Index in ChromaDB - ChromaService handles document generation
+            # Index in Chroma - ChromaService handles document generation
             chroma_service.index_tables(
                 source_id=source.id,
                 source_name=source.name,
                 tables=tables,
             )
-            logger.info(f"Indexed {len(tables)} tables in ChromaDB")
+            logger.info(f"Indexed {len(tables)} tables in Chroma")
 
             # Update source status
             source = db_service.update_source_sync_status(
@@ -130,7 +130,7 @@ async def list_sources(app_request: Request):
 async def sync_source(source_id: str, app_request: Request):
     """Manually trigger a re-sync for a data source.
 
-    This will re-extract the schema and update the embeddings in ChromaDB.
+    This will re-extract the schema and update the embeddings in Chroma.
 
     Args:
         source_id: ID of the source to sync
@@ -169,7 +169,7 @@ async def sync_source(source_id: str, app_request: Request):
             tables = extractor.extract_schemas()
             logger.info(f"Re-syncing source {source.id}: extracted {len(tables)} tables")
 
-            # Delete old entries from ChromaDB
+            # Delete old entries from Chroma
             chroma_service.delete_source_tables(source.id)
 
             # Index new data - ChromaService handles document generation

@@ -82,13 +82,13 @@ Examples:
   python inspect_datasets.py --list
 
   # Show queries
-  python inspect_datasets.py --dataset fetaqa --queries --n 10
+  python inspect_datasets.py --dataset spider --queries --n 10
 
   # Show tables
-  python inspect_datasets.py --dataset ottqa --tables --n 5
+  python inspect_datasets.py --dataset bird-validation --tables --n 5
 
   # Show both queries and tables
-  python inspect_datasets.py --dataset fetaqa --queries --tables --n 3
+  python inspect_datasets.py --dataset spider --queries --tables --n 3
         """
     )
 

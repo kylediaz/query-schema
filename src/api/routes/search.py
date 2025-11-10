@@ -19,7 +19,7 @@ async def search_schemas(
 ):
     """Search for database tables using semantic search.
 
-    This endpoint queries ChromaDB using natural language to find relevant tables
+    This endpoint queries Chroma using natural language to find relevant tables
     across all indexed sources.
 
     Args:

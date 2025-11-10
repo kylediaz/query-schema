@@ -1,4 +1,4 @@
-"""ChromaDB service for vector storage and semantic search."""
+"""Chroma service for vector storage and semantic search."""
 
 import hashlib
 import json
@@ -49,32 +49,10 @@ class ChromaIngestionSettings(BaseModel):
     sparse_embedding_model: str = Field(description="Sparse embedding model")
 
 
-class ChromaSearchSettings(BaseModel):
-    top_k: int = Field(default=10, ge=1, description="Number of results to return")
-    dense_weight: float = Field(
-        default=1,
-        ge=0.0,
-        le=1.0,
-        description="Weight for dense vector (semantic) search in RRF (0.0-1.0)",
-    )
-    sparse_weight: float = Field(
-        default=0,
-        ge=0.0,
-        le=1.0,
-        description="Weight for sparse vector (keyword) search in RRF (0.0-1.0)",
-    )
-
-
 DEFAULT_CHROMA_INGESTION_SETTINGS = ChromaIngestionSettings(
     document_generation_strategy="schema",
     dense_embedding_model="text-embedding-3-large",
     sparse_embedding_model="prithivida/Splade_PP_en_v1",
-)
-
-DEFAULT_CHROMA_SEARCH_SETTINGS = ChromaSearchSettings(
-    top_k=10,
-    dense_weight=1,
-    sparse_weight=0,
 )
 
 
@@ -85,11 +63,9 @@ class ChromaService:
         self,
         settings: AppSettings,
         ingestion_settings: ChromaIngestionSettings = DEFAULT_CHROMA_INGESTION_SETTINGS,
-        search_settings: ChromaSearchSettings = DEFAULT_CHROMA_SEARCH_SETTINGS,
         namespace: str = "default",
     ):
         self.ingestion_settings = ingestion_settings
-        self.search_settings = search_settings
         self.namespace = namespace
 
         self.settings = settings
@@ -160,7 +136,7 @@ class ChromaService:
         source_name: str,
         tables: list[TableInfo],
     ) -> None:
-        """Index tables in ChromaDB.
+        """Index tables in Chroma.
 
         Args:
             source_id: ID of the source
@@ -191,7 +167,7 @@ class ChromaService:
                 data_types=[col.data_type for col in table.columns],
             )
 
-            # Serialize lists to JSON strings for ChromaDB storage
+            # Serialize lists to JSON strings for Chroma storage
             metadata_dict = metadata.model_dump()
             metadata_dict["column_names"] = json.dumps(metadata_dict["column_names"])
             metadata_dict["data_types"] = json.dumps(metadata_dict["data_types"])
@@ -208,40 +184,22 @@ class ChromaService:
         self,
         query: str,
         source_id: str | None = None,
-        n_results: int | None = None,
-        dense_weight: float | None = None,
-        sparse_weight: float | None = None,
+        n_results: int = 10,
     ) -> list[TableResult]:
         """Search for tables using semantic and keyword search.
 
         Args:
             query: Search query
             source_id: Optional source ID to filter by
-            n_results: Number of results to return (overrides search_settings.top_k)
-            dense_weight: Weight for dense vector search (overrides search_settings.dense_weight)
-            sparse_weight: Weight for sparse vector search (overrides search_settings.sparse_weight)
+            n_results: Number of results to return
 
         Returns:
             List of table results
         """
-        # Use provided parameters or fall back to search settings
-        top_k = n_results if n_results is not None else self.search_settings.top_k
-        d_weight = dense_weight if dense_weight is not None else self.search_settings.dense_weight
-        s_weight = sparse_weight if sparse_weight is not None else self.search_settings.sparse_weight
-
-        rrf = Rrf(
-            [
-                Knn(query=self.ef(query)[0], limit=top_k*3, return_rank=True),
-                Knn(query=self.sparse_ef(query)[0], key="sparse_embedding", limit=top_k*3, return_rank=True),
-            ],
-            weights=[d_weight, s_weight],
-            normalize=True,
-        )
-
         search = Search(
-            rank=rrf,
+            rank=Knn(query=self.ef(query)[0], limit=n_results, return_rank=True),
             where={"source_id": source_id} if source_id else None,
-            limit=top_k,
+            limit=n_results,
             select=["#document", "#metadata", "#score"],
         )
 

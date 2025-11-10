@@ -1,3 +1,7 @@
+"""
+Delete all collections in the Chroma database
+"""
+
 import chromadb
 import os
 from dotenv import load_dotenv

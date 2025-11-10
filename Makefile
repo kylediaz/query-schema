@@ -55,7 +55,7 @@ services:
 	@echo ""
 	@echo "Connection string: postgresql://postgres:postgres@localhost:5432/testdb"
 	@echo ""
-	@echo "Note: ChromaDB Cloud connection configured via .env file"
+	@echo "Note: Chroma Cloud connection configured via .env file"
 
 up:
 	tilt up
@@ -103,10 +103,10 @@ test-cov:
 # Evaluation
 eval:
 	@echo "Running TARGET benchmark evaluation..."
-	@echo "Usage: make eval DATASET=fetaqa SPLIT=test RESULTS=results.json"
+	@echo "Usage: make eval DATASET=spider SPLIT=test RESULTS=results.json"
 	@echo ""
 	@if [ -z "$(DATASET)" ]; then \
-		echo "Error: DATASET not specified. Example: make eval DATASET=fetaqa"; \
+		echo "Error: DATASET not specified. Example: make eval DATASET=spider"; \
 		exit 1; \
 	fi
 	cd src && PYTHONPATH=. uv run python evals/run_eval.py \
@@ -148,17 +148,17 @@ analyze:
 inspect:
 	@echo "Inspecting TARGET benchmark datasets..."
 	@if [ -z "$(DATASET)" ]; then \
-		echo "Usage: make inspect DATASET=fetaqa [OPTIONS]"; \
+		echo "Usage: make inspect DATASET=spider [OPTIONS]"; \
 		echo ""; \
 		echo "List all datasets:"; \
 		echo "  make inspect LIST=1"; \
 		echo ""; \
 		echo "Inspect specific dataset:"; \
-		echo "  make inspect DATASET=fetaqa           # Show metadata"; \
-		echo "  make inspect DATASET=fetaqa ALL=1     # Show everything"; \
+		echo "  make inspect DATASET=spider           # Show metadata"; \
+		echo "  make inspect DATASET=spider ALL=1     # Show everything"; \
 		echo ""; \
 		echo "Options:"; \
-		echo "  DATASET=name       Dataset name (fetaqa, ottqa, spider, etc.)"; \
+		echo "  DATASET=name       Dataset name (spider, bird-validation)"; \
 		echo "  SPLIT=test         Data split (test, train, validation)"; \
 		echo "  N=5                Number of samples to show"; \
 		echo "  METADATA=1         Show metadata and schema"; \
