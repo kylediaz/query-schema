@@ -1,6 +1,7 @@
 import os
 import sys
 from datetime import datetime
+from typing import ClassVar
 
 from dotenv import load_dotenv
 from textual.app import App, ComposeResult
@@ -101,7 +102,7 @@ class QuerySchemaMonitor(App):
     }
     """
 
-    BINDINGS = [
+    BINDINGS: ClassVar = [
         ("r", "refresh", "Refresh"),
         ("q", "quit", "Quit"),
         ("s", "sync_selected", "Sync Selected"),

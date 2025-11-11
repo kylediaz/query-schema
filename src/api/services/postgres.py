@@ -121,7 +121,7 @@ class PostgresSchemaExtractor:
 
     def _get_columns(self, conn: Any, schema_name: str, table_name: str) -> list[ColumnInfo]:
         query = """
-            SELECT 
+            SELECT
                 column_name,
                 data_type,
                 is_nullable,

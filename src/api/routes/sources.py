@@ -36,12 +36,11 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
     chroma_service = app_request.app.state.chroma_service
 
     # Validate connection string based on type
-    if request.type == "postgres":
-        if not request.connection_string.startswith(("postgresql://", "postgres://")):
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid PostgreSQL connection string format",
-            )
+    if request.type == "postgres" and not request.connection_string.startswith(("postgresql://", "postgres://")):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid PostgreSQL connection string format",
+        )
 
     # Create source in database
     try:
@@ -52,7 +51,7 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
         )
     except Exception as e:
         logger.error(f"Failed to create source: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to create source: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Failed to create source: {e!s}") from e
 
     # Auto-sync: Extract and index schema
     try:
@@ -101,7 +100,7 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
             status="error",
             table_count=0,
         )
-        raise HTTPException(status_code=500, detail=f"Failed to sync source: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Failed to sync source: {e!s}") from e
 
     return SourceResponse.model_validate(source)
 
@@ -123,7 +122,7 @@ async def list_sources(app_request: Request):
         return [SourceResponse.model_validate(source) for source in sources]
     except Exception as e:
         logger.error(f"Failed to list sources: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to list sources: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Failed to list sources: {e!s}") from e
 
 
 @router.patch("/sources/{source_id}/sync", response_model=SyncResponse)
@@ -196,7 +195,7 @@ async def sync_source(source_id: str, app_request: Request):
             status="error",
             table_count=source.table_count,  # Keep old count
         )
-        raise HTTPException(status_code=500, detail=f"Failed to sync source: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Failed to sync source: {e!s}") from e
 
     return SyncResponse(
         id=source.id,

@@ -1,5 +1,6 @@
 """Chroma service for vector storage and semantic search."""
 
+import contextlib
 import hashlib
 import json
 from typing import Literal
@@ -9,7 +10,6 @@ from chromadb import (
     Collection,
     K,
     Knn,
-    Rrf,
     Search,
     SparseVectorIndexConfig,
     VectorIndexConfig,
@@ -250,9 +250,7 @@ class ChromaService:
 
     def reset_collection(self) -> None:
         name = self.collection.name
-        try:
+        with contextlib.suppress(Exception):
             self.client.delete_collection(name=name)
-        except Exception:
-            pass  # Collection might not exist
 
         self.collection = self._get_or_create_collection()
