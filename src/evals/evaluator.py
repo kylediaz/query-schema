@@ -41,15 +41,12 @@ def index_dataset(
 ) -> float:
     start_time = time.time()
 
-    # Group tables by database (schema_name in TableInfo)
     tables_by_db: dict[str, list[TableInfo]] = defaultdict(list)
     for table in converted_tables:
         tables_by_db[table.schema_name].append(table)
 
-    # Index in batches per database
     with tqdm(total=len(converted_tables), desc="Indexing tables") as pbar:
         for database_id, tables in tables_by_db.items():
-            # Process each database's tables in batches
             for i in range(0, len(tables), batch_size):
                 batch = tables[i : i + batch_size]
                 chroma_service.index_tables(
@@ -87,13 +84,11 @@ def evaluate_single_query(
         - num_ground_truth: Total ground truth tables
         - reciprocal_rank: Reciprocal rank of first relevant result (0 if none found)
     """
-    # Search Chroma
     results = chroma_service.search(
         query=query,
         n_results=top_k,
     )
 
-    # Extract (database_id, table_id) pairs from results
     # ChromaService uses source_id for database_id and table_name for table_id
     retrieved = []
     for result in results:
@@ -101,12 +96,10 @@ def evaluate_single_query(
         table_id = result.table_name
         retrieved.append((database_id, table_id))
 
-    # Calculate overlap
     retrieved_set = set(retrieved)
     ground_truth_set = set(ground_truth)
     num_overlap = len(retrieved_set.intersection(ground_truth_set))
 
-    # Calculate reciprocal rank (rank of first relevant result)
     reciprocal_rank = 0.0
     for rank, retrieved_table in enumerate(retrieved, start=1):
         if retrieved_table in ground_truth_set:
@@ -145,9 +138,7 @@ def evaluate_parallel(
     """
     results = []
 
-    # Use ThreadPoolExecutor for parallel execution
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        # Submit all queries
         future_to_idx = {}
         for idx, (query, ground_truth) in enumerate(zip(queries, ground_truth_list, strict=False)):
             future = executor.submit(
@@ -159,7 +150,6 @@ def evaluate_parallel(
             )
             future_to_idx[future] = idx
 
-        # Collect results with progress bar
         results_dict = {}
         with tqdm(total=len(queries), desc="Evaluating queries") as pbar:
             for future in as_completed(future_to_idx):
@@ -168,7 +158,6 @@ def evaluate_parallel(
                 results_dict[idx] = result
                 pbar.update(1)
 
-        # Sort results by original order
         results = [results_dict[i] for i in range(len(queries))]
 
     return results

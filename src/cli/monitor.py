@@ -9,7 +9,6 @@ from textual.widgets import DataTable, Footer, Header, Static
 
 from query_schema.client import QuerySchemaClient
 
-# Load environment variables from .env file into os.environ
 load_dotenv()
 
 
@@ -123,12 +122,10 @@ class QuerySchemaMonitor(App):
 
     def on_mount(self) -> None:
         """Set up the application on mount."""
-        # Configure the data table
         table = self.query_one(DataTable)
         table.cursor_type = "row"
         table.zebra_stripes = True
 
-        # Add columns
         table.add_columns(
             "Status",
             "Name",
@@ -139,13 +136,8 @@ class QuerySchemaMonitor(App):
             "Last Synced",
         )
 
-        # Set info panel
         self.info_panel.api_url = self.api_url
-
-        # Initial data load
         self.load_sources()
-
-        # Set up auto-refresh every 2 seconds
         self.set_interval(2.0, self.load_sources)
 
     def load_sources(self) -> None:
@@ -156,16 +148,13 @@ class QuerySchemaMonitor(App):
             self.info_panel.last_update = datetime.utcnow()
             self.info_panel.error_message = ""
 
-            # Update the data table
             table = self.query_one(DataTable)
             table.clear()
 
             for source in sources:
-                # Format status with emoji
                 status_emoji = get_status_emoji(source.status)
                 status_text = f"{status_emoji} {source.status.upper()}"
 
-                # Add row with metadata
                 table.add_row(
                     status_text,
                     source.name,

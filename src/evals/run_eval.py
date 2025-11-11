@@ -20,7 +20,6 @@ from evals.evaluator import (
 )
 from evals.table_converter import convert_table_by_dataset
 
-# Load environment variables from .env file into os.environ
 load_dotenv()
 
 
@@ -105,12 +104,9 @@ def prepare_ground_truth(queries_dataset) -> list[list[tuple[str, str]]]:
         database_id = query["database_id"]
         table_id = query.get("table_id", query.get("table_ids", []))
 
-        # Handle both single table and multi-table queries
         if isinstance(table_id, list):
-            # Multi-table query
             gt = [(database_id, tid) for tid in table_id]
         else:
-            # Single table query
             gt = [(database_id, table_id)]
 
         ground_truth_list.append(gt)
@@ -124,7 +120,6 @@ def main():
 
     print(f"Loading dataset {args.dataset} (split: {args.split})...")
 
-    # Load dataset from HuggingFace
     try:
         corpus, queries = load_target_dataset(args.dataset, args.split)
     except Exception as e:
@@ -137,11 +132,9 @@ def main():
 
     print(f"✓ Loaded {len(corpus)} tables and {len(queries)} queries")
 
-    # Initialize ChromaService
     settings = Settings()
     chroma_service = ChromaService(settings, namespace=f'{args.dataset}_{args.split}')
 
-    # Check if dataset is already indexed
     print("\nChecking Chroma collection metadata...")
     already_indexed = is_dataset_indexed(chroma_service)
 
@@ -150,7 +143,6 @@ def main():
         chroma_service.reset_collection()
         already_indexed = False
 
-    # Index if needed
     if already_indexed and args.skip_indexing:
         metadata = chroma_service.collection.metadata or {}
         num_tables = metadata.get("num_tables", "unknown")
@@ -170,14 +162,11 @@ def main():
         embedding_time = index_dataset(chroma_service, converted_tables, args.batch_size)
         print(f"✓ Indexing completed in {embedding_time:.1f}s")
 
-        # Mark as indexed
         mark_dataset_indexed(chroma_service)
 
-    # Prepare queries and ground truth
     query_texts = [q["query"] for q in queries]
     ground_truth_list = prepare_ground_truth(queries)
 
-    # Run evaluation
     print(f"\nRunning evaluation (top_k={args.top_k}, workers={args.parallel_workers})...")
 
     start_time = time.time()
@@ -190,10 +179,8 @@ def main():
     )
     total_query_time = time.time() - start_time
 
-    # Calculate metrics
     metrics = calculate_metrics(results)
 
-    # Print results
     print(f"\nResults for {args.dataset} ({args.split}):")
     print(f"  Precision@{args.top_k}: {metrics['precision']:.4f}")
     print(f"  Recall@{args.top_k}: {metrics['recall']:.4f}")
@@ -203,7 +190,6 @@ def main():
     print(f"  Avg query time: {total_query_time / len(query_texts):.4f}s")
     print(f"  Queries/sec: {len(query_texts) / total_query_time:.1f}")
 
-    # Save detailed results if requested
     if args.results_file:
         output_data = {
             "dataset": args.dataset,

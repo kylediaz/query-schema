@@ -10,7 +10,6 @@ from api.routes import search, sources
 from api.services.chromadb import ChromaService
 from api.services.database import DatabaseService
 
-# Load environment variables from .env file into os.environ
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO)

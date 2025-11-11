@@ -7,7 +7,6 @@ from api.config import get_settings
 from api.services.chromadb import ChromaService
 from mcp.server import FastMCP
 
-# Load environment variables from .env file into os.environ
 load_dotenv()
 
 # Configure logging to stderr (MCP requirement for STDIO transport)

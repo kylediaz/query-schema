@@ -40,13 +40,8 @@ def analyze_failures(
         num_overlap = query_result["num_overlap"]
         num_ground_truth = query_result["num_ground_truth"]
 
-        # Calculate recall for this query
         recall = num_overlap / num_ground_truth if num_ground_truth > 0 else 0.0
-
-        # Determine if this is a failure
         is_failure = recall <= failure_threshold
-
-        # For partial failures, check if some but not all tables were found
         is_partial = 0 < num_overlap < num_ground_truth
 
         if is_failure or (show_partial and is_partial):
@@ -110,18 +105,15 @@ def format_table_schema(
 
     lines = []
 
-    # Add context if available
     if context.get("table_page_title"):
         lines.append(f"  Title: {context['table_page_title']}")
     if context.get("table_section_title"):
         lines.append(f"  Section: {context['table_section_title']}")
 
-    # Column headers (first row)
     if len(table) > 0:
         headers = table[0]
         lines.append(f"  Columns ({len(headers)}): {', '.join(str(h) for h in headers)}")
 
-    # Sample data rows
     if len(table) > 1:
         data_rows = table[1:]
         rows_to_show = min(show_rows, len(data_rows))
@@ -129,7 +121,6 @@ def format_table_schema(
         if rows_to_show > 0:
             lines.append(f"  Sample data ({rows_to_show}/{len(data_rows)} rows):")
             for i, row in enumerate(data_rows[:rows_to_show], 1):
-                # Truncate long values
                 truncated = [
                     str(val)[:max_col_width] + "..." if len(str(val)) > max_col_width else str(val)
                     for val in row
@@ -167,7 +158,6 @@ def display_failures(
         idx = failure["index"]
         query_text = queries[idx] if idx < len(queries) else "Query text not available"
 
-        # Format header
         status = "PARTIAL FAILURE" if failure["is_partial"] else "FAILED"
         header = f"Query #{idx} ({status} - {failure['num_overlap']}/{failure['num_ground_truth']} correct tables)"
 
@@ -176,12 +166,10 @@ def display_failures(
         print(f"Query: {query_text}")
         print(f"Recall: {failure['recall']:.2%} | Reciprocal Rank: {failure['reciprocal_rank']:.4f}")
 
-        # Display expected tables
         print(f"\nExpected ({len(failure['ground_truth'])} tables):")
         for db_id, table_id in failure["ground_truth"]:
             print(f"  ✓ [{db_id}] {table_id}")
 
-            # Show schema if requested
             if show_schemas:
                 table_key = (db_id, table_id)
                 if table_key in table_lookup:
@@ -191,19 +179,16 @@ def display_failures(
                     print("  (Table not found in corpus)")
                 print()
 
-        # Display retrieved tables
         retrieved_display = failure["retrieved"]
         if not verbose and len(retrieved_display) > 5:
             retrieved_display = retrieved_display[:5]
 
         print(f"\nRetrieved ({failure['num_retrieved']} tables{', showing top 5' if not verbose and len(failure['retrieved']) > 5 else ''}):")
         for rank, (db_id, table_id) in enumerate(retrieved_display, 1):
-            # Mark if this table is in ground truth
             is_correct = (db_id, table_id) in failure["ground_truth"]
             marker = "✓" if is_correct else "✗"
             print(f"  {marker} #{rank:2d} [{db_id}] {table_id}")
 
-            # Show schema if requested
             if show_schemas:
                 table_key = (db_id, table_id)
                 if table_key in table_lookup:
@@ -268,7 +253,6 @@ def main():
     """Main entry point for failure analysis script."""
     args = parse_args()
 
-    # Load results
     results_path = Path(args.results_file)
     if not results_path.exists():
         print(f"Error: Results file not found: {results_path}")
@@ -277,7 +261,6 @@ def main():
     print(f"Loading results from {results_path}...")
     results = load_results(results_path)
 
-    # Extract metadata
     dataset_name = results.get("dataset")
     split = results.get("split", "test")
     top_k = results.get("top_k")
@@ -288,7 +271,6 @@ def main():
 
     print(f"Dataset: {dataset_name} (split: {split}, top_k: {top_k})")
 
-    # Load dataset to get query texts and corpus
     print(f"Loading {dataset_name} dataset...")
     try:
         corpus_dataset, queries_dataset = load_target_dataset(dataset_name, split)
@@ -303,7 +285,6 @@ def main():
     query_texts = [q["query"] for q in queries_dataset]
     print(f"✓ Loaded {len(corpus_dataset)} tables and {len(query_texts)} queries")
 
-    # Build table lookup if schemas will be displayed
     table_lookup = {}
     if args.show_schemas:
         print("Building table lookup for schema display...")
@@ -312,7 +293,6 @@ def main():
     else:
         print()
 
-    # Analyze failures
     print(f"Analyzing failures (threshold: {args.failure_threshold}, show_partial: {args.show_partial})...")
     failures = analyze_failures(
         results,
@@ -321,7 +301,6 @@ def main():
         limit=args.limit,
     )
 
-    # Display results
     display_failures(
         failures,
         query_texts,
@@ -330,7 +309,6 @@ def main():
         show_schemas=args.show_schemas,
     )
 
-    # Print summary statistics
     total_queries = len(results.get("per_query_results", []))
     if failures:
         print("\nSummary:")
@@ -344,7 +322,6 @@ def main():
             print(f"    Complete failures: {total_failures}")
             print(f"    Partial failures: {partial_failures}")
 
-    # Save to file if requested
     if args.save_to:
         output_data = {
             "dataset": dataset_name,

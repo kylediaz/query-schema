@@ -25,16 +25,10 @@ def convert_spider_table(table_entry: dict[str, Any]) -> TableInfo:
     table = table_entry.get("table", [])
     context = table_entry.get("context", {})
 
-    # Extract column names from first row
     column_names = table[0] if table else []
-
-    # Get column types from context
     column_types = context.get("column_types", [])
-
-    # Type mapping
     type_map = {"text": "TEXT", "number": "NUMERIC"}
 
-    # Build columns
     columns = []
     primary_key_list = context.get("primary_key", [])
 
@@ -53,7 +47,6 @@ def convert_spider_table(table_entry: dict[str, Any]) -> TableInfo:
             )
         )
 
-    # Extract foreign keys from context
     foreign_keys = []
     for fk in context.get("foreign_keys", []):
         if isinstance(fk, (list, tuple)) and len(fk) >= 2:
@@ -98,18 +91,12 @@ def convert_bird_table(table_entry: dict[str, Any]) -> TableInfo:
     table = table_entry.get("table", [])
     context = table_entry.get("context", {})
 
-    # Extract column names - prefer cleaned names from context, fall back to table data
     column_names_cleaned = context.get("column_names_cleaned", [])
-    # Get original column names from table for primary key matching
     column_names_original = table[0] if table else []
-
-    # Use cleaned names if available, otherwise use original
     column_names = column_names_cleaned if column_names_cleaned else column_names_original
 
-    # Get column types from context
     column_types = context.get("column_types", [])
 
-    # Type mapping for BIRD datasets
     type_map = {
         "integer": "INTEGER",
         "text": "TEXT",
@@ -120,7 +107,6 @@ def convert_bird_table(table_entry: dict[str, Any]) -> TableInfo:
         "time": "TIME",
     }
 
-    # Build columns
     columns = []
     primary_key_list = context.get("primary_key", [])
 
@@ -129,7 +115,6 @@ def convert_bird_table(table_entry: dict[str, Any]) -> TableInfo:
         if i < len(column_types):
             col_type = type_map.get(column_types[i].lower(), "TEXT")
 
-        # Check primary key against original column name
         original_col_name = column_names_original[i] if i < len(column_names_original) else col_name
 
         columns.append(
@@ -142,7 +127,6 @@ def convert_bird_table(table_entry: dict[str, Any]) -> TableInfo:
             )
         )
 
-    # Extract foreign keys from context
     # BIRD format: {"column_name": "...", "referenced_column_name": "...", "referenced_table_name": "..."}
     foreign_keys = []
     for fk in context.get("foreign_keys", []):

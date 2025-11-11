@@ -4,7 +4,6 @@ from typing import Literal
 
 from datasets import Dataset, load_dataset
 
-# Map dataset names to HuggingFace paths
 DATASET_PATHS = {
     "spider": {
         "corpus": "target-benchmark/spider-corpus",
@@ -62,10 +61,8 @@ def load_target_dataset(
     """
     corpus_path, queries_path = get_dataset_paths(dataset_name)
 
-    # Load corpus
     corpus = load_dataset(corpus_path, split=split)
 
-    # Load queries (if available)
     queries = None
     if queries_path:
         queries = load_dataset(queries_path, split=split)
