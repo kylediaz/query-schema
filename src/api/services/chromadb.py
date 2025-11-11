@@ -197,7 +197,7 @@ class ChromaService:
             List of table results
         """
         search = Search(
-            rank=Knn(query=self.ef(query)[0], limit=n_results, return_rank=True),
+            rank=Knn(query=query, limit=n_results, return_rank=True),
             where={"source_id": source_id} if source_id else None,
             limit=n_results,
             select=["#document", "#metadata", "#score"],

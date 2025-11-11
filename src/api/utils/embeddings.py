@@ -42,15 +42,10 @@ def get_dense_embedding_function(
 ) -> embedding_functions.EmbeddingFunction:
     if settings.environment == "testing":
         return MockEmbeddingFunction()
-    if model_name == "text-embedding-3-small":
+    if model_name == "text-embedding-3-small" or model_name == "text-embedding-3-large":
         return embedding_functions.OpenAIEmbeddingFunction(
-            api_key=settings.openai_api_key,
-            model_name="text-embedding-3-small",
-        )
-    elif model_name == "text-embedding-3-large":
-        return embedding_functions.OpenAIEmbeddingFunction(
-            api_key=settings.openai_api_key,
-            model_name="text-embedding-3-large",
+            api_key_env_var="OPENAI_API_KEY",
+            model_name=model_name,
         )
     else:
         raise ValueError(
