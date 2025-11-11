@@ -19,7 +19,6 @@ dependencies = [
     "pydantic-settings>=2.1.0",
     "httpx>=0.25.0",
     "rich>=13.7.0",
-    "textual>=0.47.0",
     "python-dotenv>=1.0.0",
     "mcp[cli]>=1.2.0",
     "datasets>=2.0.0", # For loading HuggingFace TARGET benchmark datasets
@@ -38,7 +37,6 @@ dev = [
 ]
 
 [project.scripts]
-query-schema-monitor = "cli.monitor:main"
 query-schema-eval = "evals.run_eval:main"
 
 [tool.setuptools.packages.find]
@@ -86,7 +84,7 @@ ignore = [
 "tests/**/*.py" = ["S101"]  # Allow assert statements in tests
 
 [tool.ruff.lint.isort]
-known-first-party = ["query_schema", "api", "cli", "evals", "mcp"]
+known-first-party = ["query_schema", "api", "evals", "mcp"]
 
 [tool.ruff.format]
 quote-style = "double"

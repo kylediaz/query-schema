@@ -16,7 +16,6 @@ help:
 	@echo ""
 	@echo "Development:"
 	@echo "  make api           Run API server locally"
-	@echo "  make monitor       Run TUI monitor"
 	@echo "  make docs          Open API documentation"
 	@echo ""
 	@echo "Testing:"
@@ -76,12 +75,6 @@ api:
 	@echo "API docs at: http://localhost:8080/docs"
 	@echo ""
 	cd src && PYTHONPATH=. uv run uvicorn api.main:app --reload --host 0.0.0.0 --port 8080
-
-monitor:
-	@echo "Starting TUI monitor..."
-	@echo "Press 'q' or Ctrl+C to quit"
-	@echo ""
-	PYTHONPATH=src uv run python src/cli/monitor.py
 
 docs:
 	@echo "Opening API documentation in browser..."
