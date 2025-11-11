@@ -1,4 +1,4 @@
-from typing import Any, Literal
+from typing import Any
 
 from chromadb.api.types import Documents, Embeddings
 from chromadb.utils import embedding_functions
@@ -50,7 +50,12 @@ def get_dense_embedding_function(
     elif model_name == "text-embedding-3-large":
         return embedding_functions.OpenAIEmbeddingFunction(
             api_key=settings.openai_api_key,
-            model_name="text-embedding-3-large"
+            model_name="text-embedding-3-large",
+        )
+    else:
+        raise ValueError(
+            f"Unsupported dense embedding model: {model_name}. "
+            f"Supported models: text-embedding-3-small, text-embedding-3-large"
         )
 
 def get_sparse_embedding_function(
@@ -59,7 +64,15 @@ def get_sparse_embedding_function(
 ) -> embedding_functions.EmbeddingFunction:
     if settings.environment == "testing":
         return MockEmbeddingFunction()
-    return HuggingFaceSparseEmbeddingFunction(
-        model_name=model_name,
-        device="cpu"
-    )
+
+    # For now, we only support this specific model
+    if model_name == "prithivida/Splade_PP_en_v1":
+        return HuggingFaceSparseEmbeddingFunction(
+            model_name=model_name,
+            device="cpu",
+        )
+    else:
+        raise ValueError(
+            f"Unsupported sparse embedding model: {model_name}. "
+            f"Supported models: prithivida/Splade_PP_en_v1"
+        )

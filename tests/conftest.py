@@ -85,15 +85,15 @@ def wait_for_services(postgres_connection_string: str, api_base_url: str):
                 pytest.skip("PostgreSQL is not available")
             time.sleep(1)
 
-    # Wait for Chroma
+    # Wait for Chroma Cloud
     for i in range(max_retries):
         try:
-            response = httpx.get("http://localhost:8000/api/v1/heartbeat", timeout=5.0)
+            response = httpx.get("https://api.trychroma.com:8000/api/v1/heartbeat", timeout=5.0)
             if response.status_code == 200:
                 break
         except Exception:
             if i == max_retries - 1:
-                pytest.skip("Chroma is not available")
+                pytest.skip("Chroma Cloud is not available")
             time.sleep(1)
 
     # Wait for API server

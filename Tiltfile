@@ -10,7 +10,7 @@ dc_resource('postgres', labels=['databases'])
 # Uses 'uv run' to execute in the uv-managed environment
 local_resource(
     'api-server',
-    serve_cmd='cd /Users/kylediaz/Repos/kylediaz/query-schema && PYTHONPATH=src uv run uvicorn api.main:app --reload --host 0.0.0.0 --port 8080',
+    serve_cmd='PYTHONPATH=src uv run uvicorn api.main:app --reload --host 0.0.0.0 --port 8080',
     deps=['src/api', 'src/query_schema'],
     labels=['api'],
     links=[
@@ -23,7 +23,7 @@ local_resource(
 # Build and run the MCP server
 local_resource(
     'mcp-server',
-    serve_cmd='cd /Users/kylediaz/Repos/kylediaz/query-schema && uv run python src/mcp/schema_search_server.py',
+    serve_cmd='uv run python src/mcp/schema_search_server.py',
     deps=['src/mcp'],
     labels=['mcp'],
 )
