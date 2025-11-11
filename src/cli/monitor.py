@@ -1,6 +1,6 @@
 import os
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import ClassVar
 
 from dotenv import load_dotenv
@@ -18,7 +18,7 @@ def format_datetime(dt: datetime | None) -> str:
     if dt is None:
         return "Never"
 
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     diff = now - dt
 
     if diff.total_seconds() < 60:
@@ -49,7 +49,7 @@ class InfoPanel(Static):
     """Widget to display connection info and stats."""
 
     source_count = reactive(0)
-    last_update = reactive(datetime.utcnow())
+    last_update = reactive(datetime.now(UTC))
     api_url = reactive("")
     error_message = reactive("")
 
@@ -146,7 +146,7 @@ class QuerySchemaMonitor(App):
         try:
             sources = self.client.get_sources()
             self.info_panel.source_count = len(sources)
-            self.info_panel.last_update = datetime.utcnow()
+            self.info_panel.last_update = datetime.now(UTC)
             self.info_panel.error_message = ""
 
             table = self.query_one(DataTable)

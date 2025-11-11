@@ -1,7 +1,7 @@
 """Source management API routes."""
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -88,7 +88,7 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
                 source_id=source.id,
                 status="synced",
                 table_count=len(tables),
-                last_synced_at=datetime.utcnow(),
+                last_synced_at=datetime.now(UTC),
             )
 
     except HTTPException:
@@ -183,7 +183,7 @@ async def sync_source(source_id: str, app_request: Request):
                 source_id=source.id,
                 status="synced",
                 table_count=len(tables),
-                last_synced_at=datetime.utcnow(),
+                last_synced_at=datetime.now(UTC),
             )
 
     except HTTPException:

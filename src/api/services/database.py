@@ -6,7 +6,7 @@ Sources are stored in memory and will be lost when the application restarts.
 
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 
 from query_schema.models import Source
 
@@ -45,7 +45,7 @@ class DatabaseService:
             connection_string=connection_string,
             status="pending",
             table_count=0,
-            created_at=datetime.utcnow(),
+            created_at=datetime.now(UTC),
         )
         self._sources[source.id] = source
         return source
@@ -91,7 +91,7 @@ class DatabaseService:
         if source:
             source.status = status
             source.table_count = table_count
-            source.last_synced_at = last_synced_at or datetime.utcnow()
+            source.last_synced_at = last_synced_at or datetime.now(UTC)
         return source
 
     def delete_source(self, source_id: str) -> bool:
