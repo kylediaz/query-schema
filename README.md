@@ -6,13 +6,18 @@ Semantic search service for schemas.
 
 Extracts and indexes tables and columns from a PostgreSQL databases and search them using natural language queries.
 
+This can be extended to add other sources such as other databases, or OpenAPI/GraphQL specs.
+
 Search is available through the API or an MCP.
 
 ## Quick Start
 
-Create a [.env](.env.template) file with your Chroma Cloud and OpenAI credentials
+Required: [uv](https://docs.astral.sh/uv/), [Tilt](https://tilt.dev), Docker.
 
 ```bash
+# Create a .env file with your Chroma Cloud and OpenAI credentials.
+cat .env.template | nvim .env
+
 # Start dev environment
 tilt up
 
@@ -24,10 +29,13 @@ curl -X POST http://localhost:8080/sources \
     "name": "Local Test DB",
     "connection_string": "postgresql://postgres:postgres@localhost:5432/testdb"
   }'
+# You can see the indexed tables in the Chroma dashboard
 
 # Add the MCP server to Claude
 claude mcp add query-schema --transport http http://127.0.0.1:8000/mcp
 ```
+
+Now, your agent can search your Schemas!
 
 ## Project
 
