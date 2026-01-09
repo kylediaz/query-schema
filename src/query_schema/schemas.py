@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 
 class CreateSourceRequest(BaseModel):
-    type: Literal["postgres", "openapi"] = Field(
+    type: Literal["postgres", "trino", "openapi"] = Field(
         ..., description="Type of data source"
     )
     name: str = Field(..., description="Human-readable name for the source", min_length=1)
@@ -23,6 +23,17 @@ class CreateSourceRequest(BaseModel):
                     "type": "postgres",
                     "name": "Production Database",
                     "config": {"connection_string": "postgresql://user:password@localhost:5432/mydb"},
+                },
+                {
+                    "type": "trino",
+                    "name": "Data Lake",
+                    "config": {
+                        "host": "trino.example.com",
+                        "port": 8080,
+                        "user": "analyst",
+                        "password": "secret",
+                        "catalog": "hive",
+                    },
                 },
                 {
                     "type": "openapi",

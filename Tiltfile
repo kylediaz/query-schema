@@ -5,6 +5,7 @@ docker_compose('./docker-compose.yaml')
 
 # Wait for services to be healthy
 dc_resource('postgres', labels=['databases'])
+dc_resource('trino', labels=['databases'])
 
 # Build and run the API server
 # Uses 'uv run' to execute in the uv-managed environment
@@ -35,8 +36,13 @@ Query Schema Development Environment
 
 Services:
   - PostgreSQL:    localhost:5432 (user: postgres, password: postgres, db: testdb)
+  - Trino:         localhost:8085 (user: any, no password, catalog: memory)
   - API Server:    http://localhost:8080
   - API Docs:      http://localhost:8080/docs
   - MCP Server:    Running on STDIO (for Claude Desktop integration)
+
+Sample Data:
+  - PostgreSQL:    ecommerce, analytics, auth schemas
+  - Trino:         memory.ecommerce, memory.analytics, memory.warehouse schemas
 """)
 

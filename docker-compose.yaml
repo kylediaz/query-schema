@@ -19,6 +19,33 @@ services:
     networks:
       - query-schema
 
+  trino:
+    image: trinodb/trino:latest
+    container_name: query-schema-trino
+    ports:
+      - "8085:8080"
+    volumes:
+      - ./docker/trino/catalog/memory.properties:/etc/trino/catalog/memory.properties
+    healthcheck:
+      test: ["CMD-SHELL", "trino --execute 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - query-schema
+
+  trino-init:
+    image: trinodb/trino:latest
+    container_name: query-schema-trino-init
+    depends_on:
+      trino:
+        condition: service_healthy
+    volumes:
+      - ./docker/trino/init.sql:/init.sql
+    entrypoint: ["trino", "--server", "trino:8080", "--file", "/init.sql"]
+    networks:
+      - query-schema
+
 networks:
   query-schema:
     driver: bridge

@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from api.services.documents import EndpointDocument, ParameterData, TableDocument
 from api.services.openapi import OpenAPIExtractor
 from api.services.postgres import PostgresSchemaExtractor
+from api.services.trino import TrinoSchemaExtractor
 from query_schema.schemas import CreateSourceRequest, SourceResponse, SyncResponse
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,53 @@ def _sync_postgres_source(
         raise HTTPException(
             status_code=400,
             detail="Failed to connect to PostgreSQL database",
+        )
+
+    tables = extractor.extract_schemas()
+    logger.info(f"Extracted {len(tables)} tables from source {source_id}")
+
+    documents = [
+        TableDocument.from_table_info(table, source_id, source_name)
+        for table in tables
+    ]
+
+    chroma_service.index_documents(documents)
+    logger.info(f"Indexed {len(documents)} documents in Chroma")
+
+    return len(documents)
+
+
+def _sync_trino_source(
+    source_id: str,
+    source_name: str,
+    config: dict,
+    chroma_service,
+) -> int:
+    """Extract and index Trino tables.
+
+    Returns:
+        Number of documents indexed
+    """
+    required_fields = ["host", "port", "user", "catalog"]
+    missing_fields = [f for f in required_fields if f not in config]
+    if missing_fields:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Missing required Trino config fields: {', '.join(missing_fields)}",
+        )
+
+    extractor = TrinoSchemaExtractor(
+        host=config["host"],
+        port=config["port"],
+        user=config["user"],
+        catalog=config["catalog"],
+        password=config.get("password"),
+    )
+
+    if not extractor.test_connection():
+        raise HTTPException(
+            status_code=400,
+            detail="Failed to connect to Trino",
         )
 
     tables = extractor.extract_schemas()
@@ -157,6 +205,10 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
             _sync_postgres_source(
                 source.id, source.name, request.config, chroma_service
             )
+        elif request.type == "trino":
+            _sync_trino_source(
+                source.id, source.name, request.config, chroma_service
+            )
         elif request.type == "openapi":
             _sync_openapi_source(
                 source.id, source.name, request.config, chroma_service
@@ -228,6 +280,10 @@ async def sync_source(source_id: str, app_request: Request):
 
         if source.type == "postgres":
             _sync_postgres_source(
+                source.id, source.name, source.config, chroma_service
+            )
+        elif source.type == "trino":
+            _sync_trino_source(
                 source.id, source.name, source.config, chroma_service
             )
         elif source.type == "openapi":
