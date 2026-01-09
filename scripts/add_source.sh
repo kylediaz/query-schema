@@ -24,6 +24,14 @@ curl -X POST http://localhost:8080/sources \
 curl -X POST http://localhost:8080/sources \
   -H "Content-Type: application/json" \
   -d '{
+    "type": "openapi",
+    "name": "Chroma API",
+    "config": {"url": "https://sync.trychroma.com/openapi.json"}
+  }'
+
+curl -X POST http://localhost:8080/sources \
+  -H "Content-Type: application/json" \
+  -d '{
     "type": "clickhouse",
     "name": "Local Analytics",
     "config": {
