@@ -1,10 +1,10 @@
-"""SQLite storage service for managing source metadata using SQLModel."""
-
+import json
 import os
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
@@ -19,9 +19,8 @@ class SourceTable(SQLModel, table=True):
     id: str = Field(primary_key=True)
     type: str
     name: str
-    connection_string: str
+    config: str  # JSON stored as TEXT
     status: str = "pending"
-    table_count: int = 0
     created_at: datetime
     last_synced_at: datetime | None = None
 
@@ -30,9 +29,8 @@ class SourceTable(SQLModel, table=True):
             id=self.id,
             type=self.type,
             name=self.name,
-            connection_string=self.connection_string,
+            config=json.loads(self.config),
             status=self.status,
-            table_count=self.table_count,
             created_at=self.created_at,
             last_synced_at=self.last_synced_at,
         )
@@ -63,15 +61,14 @@ class DatabaseService:
         self,
         type: str,
         name: str,
-        connection_string: str,
+        config: dict[str, Any],
     ) -> Source:
         source_table = SourceTable(
             id=str(uuid.uuid4()),
             type=type,
             name=name,
-            connection_string=connection_string,
+            config=json.dumps(config),
             status="pending",
-            table_count=0,
             created_at=datetime.now(UTC),
         )
 
@@ -96,7 +93,6 @@ class DatabaseService:
         self,
         source_id: str,
         status: str,
-        table_count: int,
         last_synced_at: datetime | None = None,
     ) -> Source | None:
         with Session(self.engine) as session:
@@ -105,7 +101,6 @@ class DatabaseService:
                 return None
 
             source_table.status = status
-            source_table.table_count = table_count
             source_table.last_synced_at = last_synced_at or datetime.now(UTC)
 
             session.add(source_table)

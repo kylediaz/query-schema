@@ -1,20 +1,19 @@
 """Pydantic schemas for API request/response validation."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 
 class CreateSourceRequest(BaseModel):
-    type: Literal["postgres"] = Field(
-        ..., description="Type of data source (currently only postgres supported)"
+    type: Literal["postgres", "openapi"] = Field(
+        ..., description="Type of data source"
     )
     name: str = Field(..., description="Human-readable name for the source", min_length=1)
-    connection_string: str = Field(
+    config: dict[str, Any] = Field(
         ...,
-        description="Database connection string (e.g., postgresql://user:pass@host:port/db)",
-        min_length=1,
+        description="Source configuration (e.g., connection_string for postgres, url/spec for openapi)",
     )
 
     model_config = {
@@ -23,8 +22,13 @@ class CreateSourceRequest(BaseModel):
                 {
                     "type": "postgres",
                     "name": "Production Database",
-                    "connection_string": "postgresql://user:password@localhost:5432/mydb",
-                }
+                    "config": {"connection_string": "postgresql://user:password@localhost:5432/mydb"},
+                },
+                {
+                    "type": "openapi",
+                    "name": "Pet Store API",
+                    "config": {"url": "https://petstore.swagger.io/v2/swagger.json"},
+                },
             ]
         }
     }
@@ -35,7 +39,6 @@ class SourceResponse(BaseModel):
     type: str = Field(..., description="Type of data source")
     name: str = Field(..., description="Human-readable name")
     status: str = Field(..., description="Current status (pending, synced, error)")
-    table_count: int = Field(..., description="Number of tables indexed from this source")
     created_at: datetime = Field(..., description="When the source was created")
     last_synced_at: datetime | None = Field(None, description="When the source was last synced")
 
@@ -45,7 +48,6 @@ class SourceResponse(BaseModel):
 class SyncResponse(BaseModel):
     id: str = Field(..., description="Source ID")
     status: str = Field(..., description="Sync status")
-    table_count: int = Field(..., description="Number of tables synced")
     last_synced_at: datetime = Field(..., description="When the sync completed")
 
 
@@ -63,12 +65,29 @@ class TableResult(BaseModel):
     table_name: str = Field(..., description="Table name")
     description: str = Field(..., description="Full text description of the table")
     columns: list[ColumnInfo] = Field(..., description="List of columns in the table")
-    score: float = Field(..., description="Relevance score")
+
+
+class ParameterInfo(BaseModel):
+    name: str = Field(..., description="Parameter name")
+    location: str = Field(..., description="Parameter location (query, path, header, cookie)")
+    type: str = Field(..., description="Parameter type")
+    required: bool = Field(default=False, description="Whether the parameter is required")
+    description: str | None = Field(None, description="Parameter description")
+
+
+class EndpointResult(BaseModel):
+    source_id: str = Field(..., description="ID of the source this endpoint belongs to")
+    source_name: str = Field(..., description="Name of the source")
+    path: str = Field(..., description="API path (e.g., '/users/{id}')")
+    method: str = Field(..., description="HTTP method (GET, POST, etc.)")
+    summary: str | None = Field(None, description="Short summary of the endpoint")
+    description: str = Field(..., description="Full text description of the endpoint")
+    parameters: list[ParameterInfo] = Field(default_factory=list, description="Endpoint parameters")
 
 
 class SearchResponse(BaseModel):
     query: str = Field(..., description="The search query that was executed")
-    results: list[TableResult] = Field(..., description="List of matching tables")
+    results: list[TableResult | EndpointResult] = Field(..., description="List of matching results")
     count: int = Field(..., description="Number of results returned")
 
     model_config = {
@@ -98,7 +117,6 @@ class SearchResponse(BaseModel):
                                     "is_primary_key": False,
                                 },
                             ],
-                            "score": 0.95,
                         }
                     ],
                 }

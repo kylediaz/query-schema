@@ -1,6 +1,6 @@
 # Query Schema - AI Agent Reference
 
-FastAPI service for semantic search over database schemas using OpenAI embeddings and ChromaDB.
+FastAPI service for semantic search over database schemas using OpenAI embeddings and Chroma.
 
 ## Architecture
 
@@ -56,7 +56,7 @@ Optional: `ENVIRONMENT` (development/testing/production), `API_PORT` (default: 8
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/sources` | Create source, auto-extract schema, index in ChromaDB |
+| POST | `/sources` | Create source, auto-extract schema, index in Chroma |
 | GET | `/sources` | List all sources |
 | PATCH | `/sources/{id}/sync` | Re-sync source (re-extract + re-index) |
 | GET | `/search?q=<query>&source_id=<optional>` | Semantic search |

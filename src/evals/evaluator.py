@@ -9,6 +9,7 @@ from typing import Any
 from tqdm import tqdm
 
 from api.services.chromadb import ChromaService
+from api.services.documents import TableDocument
 from api.services.postgres import TableInfo
 
 
@@ -49,11 +50,11 @@ def index_dataset(
         for database_id, tables in tables_by_db.items():
             for i in range(0, len(tables), batch_size):
                 batch = tables[i : i + batch_size]
-                chroma_service.index_tables(
-                    source_id=database_id,
-                    source_name=database_id,
-                    tables=batch,
-                )
+                documents = [
+                    TableDocument.from_table_info(table, database_id, database_id)
+                    for table in batch
+                ]
+                chroma_service.index_documents(documents)
                 pbar.update(len(batch))
 
     elapsed_time = time.time() - start_time
@@ -89,11 +90,10 @@ def evaluate_single_query(
         n_results=top_k,
     )
 
-    # ChromaService uses source_id for database_id and table_name for table_id
     retrieved = []
     for result in results:
-        database_id = result.source_id
-        table_id = result.table_name
+        database_id = result.metadata.get("source_id", "")
+        table_id = result.metadata.get("table_name", "")
         retrieved.append((database_id, table_id))
 
     retrieved_set = set(retrieved)

@@ -18,13 +18,12 @@ class TestSourcesAPI:
         chroma_service,
     ):
         """Test creating a PostgreSQL source."""
-        # Create source
         response = http_client.post(
             "/sources",
             json={
                 "type": "postgres",
                 "name": "Test Database",
-                "connection_string": postgres_connection_string,
+                "config": {"connection_string": postgres_connection_string},
             },
         )
 
@@ -34,7 +33,6 @@ class TestSourcesAPI:
         assert data["type"] == "postgres"
         assert data["name"] == "Test Database"
         assert data["status"] == "synced"
-        assert data["table_count"] > 0  # Should have tables from init.sql
         assert "id" in data
         assert "created_at" in data
 
@@ -46,7 +44,7 @@ class TestSourcesAPI:
             json={
                 "type": "postgres",
                 "name": "Invalid DB",
-                "connection_string": "postgresql://invalid:invalid@localhost:9999/invalid",
+                "config": {"connection_string": "postgresql://invalid:invalid@localhost:9999/invalid"},
             },
         )
 
@@ -60,18 +58,16 @@ class TestSourcesAPI:
         postgres_connection_string: str,
     ):
         """Test listing all sources."""
-        # Create a source first
         create_response = http_client.post(
             "/sources",
             json={
                 "type": "postgres",
                 "name": "Test Source 1",
-                "connection_string": postgres_connection_string,
+                "config": {"connection_string": postgres_connection_string},
             },
         )
         assert create_response.status_code == 201
 
-        # List sources
         list_response = http_client.get("/sources")
         assert list_response.status_code == 200
 
@@ -79,7 +75,6 @@ class TestSourcesAPI:
         assert isinstance(sources, list)
         assert len(sources) >= 1
 
-        # Find our created source
         created_id = create_response.json()["id"]
         found = any(s["id"] == created_id for s in sources)
         assert found
@@ -91,30 +86,25 @@ class TestSourcesAPI:
         postgres_connection_string: str,
     ):
         """Test manually syncing a source."""
-        # Create source
         create_response = http_client.post(
             "/sources",
             json={
                 "type": "postgres",
                 "name": "Sync Test DB",
-                "connection_string": postgres_connection_string,
+                "config": {"connection_string": postgres_connection_string},
             },
         )
         assert create_response.status_code == 201
         source_id = create_response.json()["id"]
-        initial_count = create_response.json()["table_count"]
 
-        # Wait a bit
         time.sleep(1)
 
-        # Trigger sync
         sync_response = http_client.patch(f"/sources/{source_id}/sync")
         assert sync_response.status_code == 200
 
         sync_data = sync_response.json()
         assert sync_data["id"] == source_id
         assert sync_data["status"] == "synced"
-        assert sync_data["table_count"] >= initial_count
         assert "last_synced_at" in sync_data
 
     @pytest.mark.usefixtures("wait_for_services")
@@ -135,21 +125,18 @@ class TestSearchAPI:
         postgres_connection_string: str,
     ):
         """Test searching for tables."""
-        # Create source first
         create_response = http_client.post(
             "/sources",
             json={
                 "type": "postgres",
                 "name": "Search Test DB",
-                "connection_string": postgres_connection_string,
+                "config": {"connection_string": postgres_connection_string},
             },
         )
         assert create_response.status_code == 201
 
-        # Wait for indexing to complete
         time.sleep(2)
 
-        # Search for user-related tables
         search_response = http_client.get("/search", params={"q": "user authentication"})
         assert search_response.status_code == 200
 
@@ -159,13 +146,11 @@ class TestSearchAPI:
         assert search_data["query"] == "user authentication"
         assert isinstance(search_data["results"], list)
 
-        # Should find auth.users table
         if search_data["results"]:
             result = search_data["results"][0]
             assert "table_name" in result
             assert "schema_name" in result
             assert "columns" in result
-            assert "score" in result
             assert isinstance(result["columns"], list)
 
     @pytest.mark.usefixtures("wait_for_services")
@@ -175,22 +160,19 @@ class TestSearchAPI:
         postgres_connection_string: str,
     ):
         """Test searching with source ID filter."""
-        # Create source
         create_response = http_client.post(
             "/sources",
             json={
                 "type": "postgres",
                 "name": "Filter Test DB",
-                "connection_string": postgres_connection_string,
+                "config": {"connection_string": postgres_connection_string},
             },
         )
         assert create_response.status_code == 201
         source_id = create_response.json()["id"]
 
-        # Wait for indexing
         time.sleep(2)
 
-        # Search with source filter
         search_response = http_client.get(
             "/search",
             params={"q": "products", "source_id": source_id},
@@ -200,7 +182,6 @@ class TestSearchAPI:
         search_data = search_response.json()
         assert isinstance(search_data["results"], list)
 
-        # All results should be from the specified source
         for result in search_data["results"]:
             assert result["source_id"] == source_id
 
@@ -208,7 +189,7 @@ class TestSearchAPI:
     def test_search_empty_query(self, http_client: httpx.Client):
         """Test searching with empty query."""
         response = http_client.get("/search", params={"q": ""})
-        assert response.status_code == 422  # Validation error
+        assert response.status_code == 422
 
 
 @pytest.mark.integration

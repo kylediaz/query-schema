@@ -158,7 +158,7 @@ def main():
             convert_table_by_dataset(entry, args.dataset) for entry in corpus
         ]
 
-        print(f"Indexing {len(converted_tables)} tables into ChromaDB...")
+        print(f"Indexing {len(converted_tables)} tables into Chroma...")
         embedding_time = index_dataset(chroma_service, converted_tables, args.batch_size)
         print(f"✓ Indexing completed in {embedding_time:.1f}s")
 

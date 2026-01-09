@@ -3,7 +3,7 @@
 import contextlib
 import hashlib
 import json
-from typing import Literal
+from typing import Any, Literal
 
 import chromadb
 from chromadb import (
@@ -17,10 +17,9 @@ from chromadb import (
 from pydantic import BaseModel, Field
 
 from api.config import Settings as AppSettings
-from api.services.postgres import TableInfo
+from api.services.documents import IndexableDocument
 from api.services.rewriter import Rewriter
 from api.utils.embeddings import get_dense_embedding_function, get_sparse_embedding_function
-from query_schema.schemas import ColumnInfo, TableResult
 
 
 class ChromaCollectionMetadata(BaseModel):
@@ -30,15 +29,6 @@ class ChromaCollectionMetadata(BaseModel):
     )
     dense_embedding_model: str = Field(description="Dense embedding model")
     sparse_embedding_model: str = Field(description="Sparse embedding model")
-
-
-class DocumentMetadata(BaseModel):
-    source_id: str = Field(description="Source ID")
-    source_name: str = Field(description="Source name")
-    schema_name: str = Field(description="Schema name")
-    table_name: str = Field(description="Table name")
-    column_names: list[str] = Field(description="Column names")
-    data_types: list[str] = Field(description="Data types")
 
 
 class ChromaIngestionSettings(BaseModel):
@@ -56,6 +46,15 @@ DEFAULT_CHROMA_INGESTION_SETTINGS = ChromaIngestionSettings(
 )
 
 
+class SearchResult(BaseModel):
+    """Raw search result from Chroma."""
+
+    id: str
+    document: str
+    metadata: dict[str, Any]
+    score: float
+
+
 class ChromaService:
     collection: Collection = None
 
@@ -67,7 +66,6 @@ class ChromaService:
     ):
         self.ingestion_settings = ingestion_settings
         self.namespace = namespace
-
         self.settings = settings
 
         self.client = chromadb.CloudClient(
@@ -87,18 +85,7 @@ class ChromaService:
 
         self.collection = self._get_or_create_collection()
 
-        self.rewriter = Rewriter(
-            settings=self.settings,
-        )
-
-    def _generate_document(self, table: TableInfo) -> str:
-        if self.ingestion_settings.document_generation_strategy == "description":
-            return self.rewriter.describe_schema(table.schema_description())
-        elif self.ingestion_settings.document_generation_strategy == "schema":
-            return table.schema_description()
-        else:
-            # Default to description
-            return table.schema_description()
+        self.rewriter = Rewriter(settings=self.settings)
 
     def _get_or_create_collection(self) -> Collection:
         if self.collection:
@@ -130,53 +117,37 @@ class ChromaService:
         )
         return self.collection
 
-    def index_tables(
-        self,
-        source_id: str,
-        source_name: str,
-        tables: list[TableInfo],
-    ) -> None:
-        """Index tables in Chroma.
+    def _generate_document(self, doc: IndexableDocument) -> str:
+        """Generate document text based on the configured strategy."""
+        raw_document = doc.generate_document()
+
+        if self.ingestion_settings.document_generation_strategy == "description":
+            return self.rewriter.describe_schema(raw_document)
+
+        return raw_document
+
+    def index_documents(self, documents: list[IndexableDocument]) -> None:
+        """Index documents in Chroma.
 
         Args:
-            source_id: ID of the source
-            source_name: Name of the source
-            tables: List of TableInfo objects containing table schema information
+            documents: List of IndexableDocument objects to index
         """
-        if not tables:
+        if not documents:
             return
 
         ids = []
-        documents = []
+        doc_texts = []
         metadatas = []
 
-        for table in tables:
-            doc_id = f"{source_id}::{table.schema_name}::{table.table_name}"
-            ids.append(doc_id)
-
-            # Generate document based on strategy
-            document = self._generate_document(table)
-            documents.append(document)
-
-            metadata = DocumentMetadata(
-                source_id=source_id,
-                source_name=source_name,
-                schema_name=table.schema_name,
-                table_name=table.table_name,
-                column_names=[col.name for col in table.columns],
-                data_types=[col.data_type for col in table.columns],
-            )
-
-            # Serialize lists to JSON strings for Chroma storage
-            metadata_dict = metadata.model_dump()
-            metadata_dict["column_names"] = json.dumps(metadata_dict["column_names"])
-            metadata_dict["data_types"] = json.dumps(metadata_dict["data_types"])
-            metadatas.append(metadata_dict)
+        for doc in documents:
+            ids.append(doc.document_id())
+            doc_texts.append(self._generate_document(doc))
+            metadatas.append(doc.to_chroma_metadata())
 
         self.collection.upsert(
             ids=ids,
-            embeddings=self.ef(documents),
-            documents=documents,
+            embeddings=self.ef(doc_texts),
+            documents=doc_texts,
             metadatas=metadatas,
         )
 
@@ -184,63 +155,63 @@ class ChromaService:
         self,
         query: str,
         source_id: str | None = None,
+        doc_type: str | None = None,
         n_results: int = 10,
-    ) -> list[TableResult]:
-        """Search for tables using semantic and keyword search.
+    ) -> list[SearchResult]:
+        """Search for documents using semantic and keyword search.
 
         Args:
             query: Search query
             source_id: Optional source ID to filter by
+            doc_type: Optional document type to filter by (e.g., "table", "endpoint")
             n_results: Number of results to return
 
         Returns:
-            List of table results
+            List of raw search results
         """
+        where_clause = None
+        conditions = []
+
+        if source_id:
+            conditions.append({"source_id": source_id})
+        if doc_type:
+            conditions.append({"doc_type": doc_type})
+
+        if len(conditions) == 1:
+            where_clause = conditions[0]
+        elif len(conditions) > 1:
+            where_clause = {"$and": conditions}
+
         search = Search(
             rank=Knn(query=query, limit=n_results, return_rank=True),
-            where={"source_id": source_id} if source_id else None,
+            where=where_clause,
             limit=n_results,
             select=["#document", "#metadata", "#score"],
         )
 
         results = self.collection.search(search)
 
-        table_results = []
+        search_results = []
 
         if results["ids"] and results["ids"][0]:
-            for i, _doc_id in enumerate(results["ids"][0]):
+            for i, doc_id in enumerate(results["ids"][0]):
                 metadata = results["metadatas"][0][i]
-                score = results["scores"][0][i] if results["scores"] else None
+                score = results["scores"][0][i] if results["scores"] else 0.0
                 document = results["documents"][0][i] if results["documents"] else ""
 
-                # Parse column information from metadata
-                column_names = json.loads(metadata.get("column_names", "[]"))
-                data_types = json.loads(metadata.get("data_types", "[]"))
-
-                columns = [
-                    ColumnInfo(
-                        name=name,
-                        type=dtype,
-                        nullable=True,  # We don't store this in metadata for space
-                        is_primary_key=False,  # Could be enhanced later
+                search_results.append(
+                    SearchResult(
+                        id=doc_id,
+                        document=document,
+                        metadata=metadata,
+                        score=score,
                     )
-                    for name, dtype in zip(column_names, data_types, strict=False)
-                ]
-
-                table_result = TableResult(
-                    source_id=metadata["source_id"],
-                    source_name=metadata["source_name"],
-                    schema_name=metadata["schema_name"],
-                    table_name=metadata["table_name"],
-                    description=document,
-                    columns=columns,
-                    score=score,
                 )
-                table_results.append(table_result)
 
-        return table_results
+        return search_results
 
-    def delete_source_tables(self, source_id: str) -> None:
+    def delete_source_documents(self, source_id: str) -> None:
+        """Delete all documents for a source."""
         results = self.collection.get(
             where={"source_id": source_id},
         )

@@ -5,6 +5,8 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request
 
+from api.services.documents import EndpointDocument, ParameterData, TableDocument
+from api.services.openapi import OpenAPIExtractor
 from api.services.postgres import PostgresSchemaExtractor
 from query_schema.schemas import CreateSourceRequest, SourceResponse, SyncResponse
 
@@ -13,14 +15,117 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["sources"])
 
 
+def _sync_postgres_source(
+    source_id: str,
+    source_name: str,
+    config: dict,
+    chroma_service,
+) -> int:
+    """Extract and index PostgreSQL tables.
+
+    Returns:
+        Number of documents indexed
+    """
+    connection_string = config.get("connection_string", "")
+    if not connection_string.startswith(("postgresql://", "postgres://")):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid PostgreSQL connection string format",
+        )
+
+    extractor = PostgresSchemaExtractor(connection_string)
+
+    if not extractor.test_connection():
+        raise HTTPException(
+            status_code=400,
+            detail="Failed to connect to PostgreSQL database",
+        )
+
+    tables = extractor.extract_schemas()
+    logger.info(f"Extracted {len(tables)} tables from source {source_id}")
+
+    documents = [
+        TableDocument.from_table_info(table, source_id, source_name)
+        for table in tables
+    ]
+
+    chroma_service.index_documents(documents)
+    logger.info(f"Indexed {len(documents)} documents in Chroma")
+
+    return len(documents)
+
+
+def _sync_openapi_source(
+    source_id: str,
+    source_name: str,
+    config: dict,
+    chroma_service,
+) -> int:
+    """Extract and index OpenAPI endpoints.
+
+    Returns:
+        Number of documents indexed
+    """
+    # Support both URL and inline spec
+    if "url" in config:
+        extractor = OpenAPIExtractor.from_url(config["url"])
+    elif "spec" in config:
+        extractor = OpenAPIExtractor.from_spec(config["spec"])
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="OpenAPI config must include 'url' or 'spec'",
+        )
+
+    if not extractor.test_connection():
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid OpenAPI specification (no paths found)",
+        )
+
+    endpoints = extractor.extract_endpoints()
+    logger.info(f"Extracted {len(endpoints)} endpoints from source {source_id}")
+
+    documents = [
+        EndpointDocument(
+            source_id=source_id,
+            source_name=source_name,
+            path=ep.path,
+            method=ep.method,
+            summary=ep.summary,
+            description=ep.description,
+            operation_id=ep.operation_id,
+            parameters=[
+                ParameterData(
+                    name=p.name,
+                    location=p.location,
+                    type=p.type,
+                    required=p.required,
+                    description=p.description,
+                )
+                for p in ep.parameters
+            ],
+            request_body_schema=ep.request_body_schema,
+            response_schemas=ep.response_schemas,
+            tags=ep.tags,
+        )
+        for ep in endpoints
+    ]
+
+    chroma_service.index_documents(documents)
+    logger.info(f"Indexed {len(documents)} documents in Chroma")
+
+    return len(documents)
+
+
 @router.post("/sources", response_model=SourceResponse, status_code=201)
 async def create_source(request: CreateSourceRequest, app_request: Request):
     """Create a new data source and automatically sync its schema.
 
     This endpoint:
     1. Validates and stores the source in SQLite
-    2. Connects to the database and extracts schema information
-    3. Generates embeddings and indexes tables in Chroma
+    2. Connects to the source and extracts schema/endpoint information
+    3. Generates embeddings and indexes documents in Chroma
 
     Args:
         request: Source creation request
@@ -35,71 +140,40 @@ async def create_source(request: CreateSourceRequest, app_request: Request):
     db_service = app_request.app.state.db_service
     chroma_service = app_request.app.state.chroma_service
 
-    # Validate connection string based on type
-    if request.type == "postgres" and not request.connection_string.startswith(("postgresql://", "postgres://")):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid PostgreSQL connection string format",
-        )
-
     # Create source in database
     try:
         source = db_service.create_source(
             type=request.type,
             name=request.name,
-            connection_string=request.connection_string,
+            config=request.config,
         )
     except Exception as e:
         logger.error(f"Failed to create source: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to create source: {e!s}") from e
 
-    # Auto-sync: Extract and index schema
+    # Auto-sync: Extract and index
     try:
         if request.type == "postgres":
-            # Extract schema from PostgreSQL
-            extractor = PostgresSchemaExtractor(request.connection_string)
-
-            # Test connection first
-            if not extractor.test_connection():
-                db_service.update_source_sync_status(
-                    source_id=source.id,
-                    status="error",
-                    table_count=0,
-                )
-                raise HTTPException(
-                    status_code=400,
-                    detail="Failed to connect to PostgreSQL database",
-                )
-
-            # Extract schemas
-            tables = extractor.extract_schemas()
-            logger.info(f"Extracted {len(tables)} tables from source {source.id}")
-
-            # Index in Chroma - ChromaService handles document generation
-            chroma_service.index_tables(
-                source_id=source.id,
-                source_name=source.name,
-                tables=tables,
+            _sync_postgres_source(
+                source.id, source.name, request.config, chroma_service
             )
-            logger.info(f"Indexed {len(tables)} tables in Chroma")
-
-            # Update source status
-            source = db_service.update_source_sync_status(
-                source_id=source.id,
-                status="synced",
-                table_count=len(tables),
-                last_synced_at=datetime.now(UTC),
+        elif request.type == "openapi":
+            _sync_openapi_source(
+                source.id, source.name, request.config, chroma_service
             )
+
+        source = db_service.update_source_sync_status(
+            source_id=source.id,
+            status="synced",
+            last_synced_at=datetime.now(UTC),
+        )
 
     except HTTPException:
+        db_service.update_source_sync_status(source_id=source.id, status="error")
         raise
     except Exception as e:
         logger.error(f"Failed to sync source {source.id}: {e}")
-        db_service.update_source_sync_status(
-            source_id=source.id,
-            status="error",
-            table_count=0,
-        )
+        db_service.update_source_sync_status(source_id=source.id, status="error")
         raise HTTPException(status_code=500, detail=f"Failed to sync source: {e!s}") from e
 
     return SourceResponse.model_validate(source)
@@ -129,7 +203,7 @@ async def list_sources(app_request: Request):
 async def sync_source(source_id: str, app_request: Request):
     """Manually trigger a re-sync for a data source.
 
-    This will re-extract the schema and update the embeddings in Chroma.
+    This will re-extract the schema/endpoints and update the embeddings in Chroma.
 
     Args:
         source_id: ID of the source to sync
@@ -144,62 +218,39 @@ async def sync_source(source_id: str, app_request: Request):
     db_service = app_request.app.state.db_service
     chroma_service = app_request.app.state.chroma_service
 
-    # Get source
     source = db_service.get_source(source_id)
     if not source:
         raise HTTPException(status_code=404, detail="Source not found")
 
     try:
+        # Delete old entries from Chroma
+        chroma_service.delete_source_documents(source.id)
+
         if source.type == "postgres":
-            # Extract schema
-            extractor = PostgresSchemaExtractor(source.connection_string)
-
-            if not extractor.test_connection():
-                db_service.update_source_sync_status(
-                    source_id=source.id,
-                    status="error",
-                    table_count=0,
-                )
-                raise HTTPException(
-                    status_code=400,
-                    detail="Failed to connect to PostgreSQL database",
-                )
-
-            tables = extractor.extract_schemas()
-            logger.info(f"Re-syncing source {source.id}: extracted {len(tables)} tables")
-
-            # Delete old entries from Chroma
-            chroma_service.delete_source_tables(source.id)
-
-            # Index new data - ChromaService handles document generation
-            chroma_service.index_tables(
-                source_id=source.id,
-                source_name=source.name,
-                tables=tables,
+            _sync_postgres_source(
+                source.id, source.name, source.config, chroma_service
+            )
+        elif source.type == "openapi":
+            _sync_openapi_source(
+                source.id, source.name, source.config, chroma_service
             )
 
-            # Update source status
-            source = db_service.update_source_sync_status(
-                source_id=source.id,
-                status="synced",
-                table_count=len(tables),
-                last_synced_at=datetime.now(UTC),
-            )
+        source = db_service.update_source_sync_status(
+            source_id=source.id,
+            status="synced",
+            last_synced_at=datetime.now(UTC),
+        )
 
     except HTTPException:
+        db_service.update_source_sync_status(source_id=source.id, status="error")
         raise
     except Exception as e:
         logger.error(f"Failed to sync source {source.id}: {e}")
-        db_service.update_source_sync_status(
-            source_id=source.id,
-            status="error",
-            table_count=source.table_count,  # Keep old count
-        )
+        db_service.update_source_sync_status(source_id=source.id, status="error")
         raise HTTPException(status_code=500, detail=f"Failed to sync source: {e!s}") from e
 
     return SyncResponse(
         id=source.id,
         status=source.status,
-        table_count=source.table_count,
         last_synced_at=source.last_synced_at,
     )
