@@ -46,10 +46,32 @@ services:
     networks:
       - query-schema
 
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: query-schema-clickhouse
+    environment:
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: clickhouse
+      CLICKHOUSE_DB: default
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./docker/clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "default", "--password", "clickhouse", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - query-schema
+
 networks:
   query-schema:
     driver: bridge
 
 volumes:
   postgres_data:
+  clickhouse_data:
 

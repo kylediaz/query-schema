@@ -3,6 +3,7 @@
 from typing import Any
 
 from api.services.extractors.base import SchemaExtractor
+from api.services.extractors.clickhouse import ClickHouseExtractor
 from api.services.extractors.openapi import OpenAPIExtractor
 from api.services.extractors.postgres import PostgresExtractor
 from api.services.extractors.trino import TrinoExtractor
@@ -10,6 +11,7 @@ from api.services.extractors.trino import TrinoExtractor
 EXTRACTOR_REGISTRY: dict[str, type[SchemaExtractor]] = {
     "postgres": PostgresExtractor,
     "trino": TrinoExtractor,
+    "clickhouse": ClickHouseExtractor,
     "openapi": OpenAPIExtractor,
 }
 
@@ -18,7 +20,7 @@ def get_extractor(source_type: str, config: dict[str, Any]) -> SchemaExtractor:
     """Get an extractor instance for the given source type.
 
     Args:
-        source_type: Type of source (postgres, trino, openapi)
+        source_type: Type of source (postgres, trino, clickhouse, openapi)
         config: Source configuration dictionary
 
     Returns:
@@ -44,6 +46,7 @@ __all__ = [
     "SchemaExtractor",
     "PostgresExtractor",
     "TrinoExtractor",
+    "ClickHouseExtractor",
     "OpenAPIExtractor",
     "EXTRACTOR_REGISTRY",
     "get_extractor",

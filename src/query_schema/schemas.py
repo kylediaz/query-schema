@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 
 class CreateSourceRequest(BaseModel):
-    type: Literal["postgres", "trino", "openapi"] = Field(
+    type: Literal["postgres", "trino", "clickhouse", "openapi"] = Field(
         ..., description="Type of data source"
     )
     name: str = Field(..., description="Human-readable name for the source", min_length=1)
@@ -33,6 +33,17 @@ class CreateSourceRequest(BaseModel):
                         "user": "analyst",
                         "password": "secret",
                         "catalog": "hive",
+                    },
+                },
+                {
+                    "type": "clickhouse",
+                    "name": "Analytics DB",
+                    "config": {
+                        "host": "localhost",
+                        "port": 8123,
+                        "user": "default",
+                        "password": "clickhouse",
+                        "database": "default",
                     },
                 },
                 {

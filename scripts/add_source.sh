@@ -3,7 +3,9 @@ curl -X POST http://localhost:8080/sources \
   -d '{
     "type": "postgres",
     "name": "Local Test DB",
-    "connection_string": "postgresql://postgres:postgres@localhost:5432/testdb"
+    "config": {
+      "connection_string": "postgresql://postgres:postgres@localhost:5432/testdb"
+    }
   }'
 
 curl -X POST http://localhost:8080/sources \
@@ -16,5 +18,19 @@ curl -X POST http://localhost:8080/sources \
       "port": 8085,
       "user": "analyst",
       "catalog": "memory"
+    }
+  }'
+
+curl -X POST http://localhost:8080/sources \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "clickhouse",
+    "name": "Local Analytics",
+    "config": {
+      "host": "localhost",
+      "port": 8123,
+      "user": "default",
+      "password": "",
+      "database": "default"
     }
   }'
