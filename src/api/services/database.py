@@ -1,26 +1,63 @@
-"""In-memory storage service for managing source metadata.
+"""SQLite storage service for managing source metadata using SQLModel."""
 
-This module provides operations for Source objects using in-memory storage.
-Sources are stored in memory and will be lost when the application restarts.
-"""
-
+import os
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlmodel import Field, Session, SQLModel, create_engine, select
 
 from query_schema.models import Source
 
+DEFAULT_DB_PATH = "data/sources.db"
+
+
+class SourceTable(SQLModel, table=True):
+    __tablename__ = "sources"
+
+    id: str = Field(primary_key=True)
+    type: str
+    name: str
+    connection_string: str
+    status: str = "pending"
+    table_count: int = 0
+    created_at: datetime
+    last_synced_at: datetime | None = None
+
+    def to_source(self) -> Source:
+        return Source(
+            id=self.id,
+            type=self.type,
+            name=self.name,
+            connection_string=self.connection_string,
+            status=self.status,
+            table_count=self.table_count,
+            created_at=self.created_at,
+            last_synced_at=self.last_synced_at,
+        )
+
+
+def _get_default_database_url() -> str:
+    if os.environ.get("ENVIRONMENT") == "testing":
+        return ":memory:"
+    return DEFAULT_DB_PATH
+
 
 class DatabaseService:
-    """Service for in-memory storage operations."""
+    """Service for SQLite storage operations using SQLModel."""
 
-    def __init__(self, database_url: str = "memory://"):
-        """Initialize the in-memory storage service.
+    def __init__(self, database_url: str | None = None):
+        if database_url is None:
+            database_url = _get_default_database_url()
 
-        Args:
-            database_url: Ignored (kept for API compatibility)
-        """
-        self._sources: dict[str, Source] = {}
+        if database_url == ":memory:":
+            self.engine = create_engine("sqlite:///:memory:")
+        else:
+            Path(database_url).parent.mkdir(parents=True, exist_ok=True)
+            self.engine = create_engine(f"sqlite:///{database_url}")
+
+        SQLModel.metadata.create_all(self.engine)
 
     def create_source(
         self,
@@ -28,17 +65,7 @@ class DatabaseService:
         name: str,
         connection_string: str,
     ) -> Source:
-        """Create a new data source.
-
-        Args:
-            type: Source type (e.g., 'postgres')
-            name: Human-readable name
-            connection_string: Database connection string
-
-        Returns:
-            Created source object
-        """
-        source = Source(
+        source_table = SourceTable(
             id=str(uuid.uuid4()),
             type=type,
             name=name,
@@ -47,27 +74,23 @@ class DatabaseService:
             table_count=0,
             created_at=datetime.now(UTC),
         )
-        self._sources[source.id] = source
-        return source
+
+        with Session(self.engine) as session:
+            session.add(source_table)
+            session.commit()
+            session.refresh(source_table)
+            return source_table.to_source()
 
     def get_source(self, source_id: str) -> Source | None:
-        """Get a source by ID.
-
-        Args:
-            source_id: Source ID
-
-        Returns:
-            Source object or None if not found
-        """
-        return self._sources.get(source_id)
+        with Session(self.engine) as session:
+            source_table = session.get(SourceTable, source_id)
+            return source_table.to_source() if source_table else None
 
     def get_all_sources(self) -> Sequence[Source]:
-        """Get all sources.
-
-        Returns:
-            List of all sources
-        """
-        return sorted(self._sources.values(), key=lambda s: s.created_at, reverse=True)
+        with Session(self.engine) as session:
+            statement = select(SourceTable).order_by(SourceTable.created_at.desc())
+            results = session.exec(statement).all()
+            return [s.to_source() for s in results]
 
     def update_source_sync_status(
         self,
@@ -76,38 +99,35 @@ class DatabaseService:
         table_count: int,
         last_synced_at: datetime | None = None,
     ) -> Source | None:
-        """Update source sync status.
+        with Session(self.engine) as session:
+            source_table = session.get(SourceTable, source_id)
+            if not source_table:
+                return None
 
-        Args:
-            source_id: Source ID
-            status: New status (e.g., 'synced', 'error')
-            table_count: Number of tables synced
-            last_synced_at: When the sync completed (defaults to now)
+            source_table.status = status
+            source_table.table_count = table_count
+            source_table.last_synced_at = last_synced_at or datetime.now(UTC)
 
-        Returns:
-            Updated source or None if not found
-        """
-        source = self._sources.get(source_id)
-        if source:
-            source.status = status
-            source.table_count = table_count
-            source.last_synced_at = last_synced_at or datetime.now(UTC)
-        return source
+            session.add(source_table)
+            session.commit()
+            session.refresh(source_table)
+            return source_table.to_source()
 
     def delete_source(self, source_id: str) -> bool:
-        """Delete a source.
+        with Session(self.engine) as session:
+            source_table = session.get(SourceTable, source_id)
+            if not source_table:
+                return False
 
-        Args:
-            source_id: Source ID
-
-        Returns:
-            True if deleted, False if not found
-        """
-        if source_id in self._sources:
-            del self._sources[source_id]
+            session.delete(source_table)
+            session.commit()
             return True
-        return False
 
     def clear(self) -> None:
         """Clear all sources (useful for testing)."""
-        self._sources.clear()
+        with Session(self.engine) as session:
+            statement = select(SourceTable)
+            results = session.exec(statement).all()
+            for source in results:
+                session.delete(source)
+            session.commit()

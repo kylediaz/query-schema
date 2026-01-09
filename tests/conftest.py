@@ -39,9 +39,8 @@ def api_base_url() -> str:
 @pytest.fixture(scope="function")
 def db_service() -> Generator[DatabaseService, None, None]:
     """Create a test database service (in-memory)."""
-    service = DatabaseService()
+    service = DatabaseService(":memory:")
     yield service
-    # No cleanup needed for in-memory storage
 
 
 @pytest.fixture(scope="function")

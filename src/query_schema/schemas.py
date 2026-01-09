@@ -49,7 +49,6 @@ class SyncResponse(BaseModel):
     last_synced_at: datetime = Field(..., description="When the sync completed")
 
 
-# Search schemas
 class ColumnInfo(BaseModel):
     name: str = Field(..., description="Column name")
     type: str = Field(..., description="Data type")
