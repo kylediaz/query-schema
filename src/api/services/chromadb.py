@@ -126,6 +126,9 @@ class ChromaService:
 
         return raw_document
 
+    def _hash_id(self, doc_id: str) -> str:
+        return hashlib.sha256(doc_id.encode()).hexdigest()
+
     def index_documents(self, documents: list[IndexableDocument]) -> None:
         """Index documents in Chroma.
 
@@ -140,7 +143,7 @@ class ChromaService:
         metadatas = []
 
         for doc in documents:
-            ids.append(doc.document_id())
+            ids.append(self._hash_id(doc.document_id()))
             doc_texts.append(self._generate_document(doc))
             metadatas.append(doc.to_chroma_metadata())
 
