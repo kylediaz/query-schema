@@ -4,17 +4,17 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from api.services.documents import ColumnInfo, TableInfo
-from api.services.trino import TrinoSchemaExtractor
+from api.services.extractors.trino import TrinoExtractor
+from api.services.models import ColumnInfo, TableInfo
 
 
-class TestTrinoSchemaExtractor:
+class TestTrinoExtractor:
     """Tests for Trino schema extraction service."""
 
     @pytest.fixture
-    def extractor(self) -> TrinoSchemaExtractor:
+    def extractor(self) -> TrinoExtractor:
         """Create a test extractor instance."""
-        return TrinoSchemaExtractor(
+        return TrinoExtractor(
             host="localhost",
             port=8085,
             user="test_user",
@@ -23,16 +23,16 @@ class TestTrinoSchemaExtractor:
         )
 
     @pytest.fixture
-    def extractor_no_password(self) -> TrinoSchemaExtractor:
+    def extractor_no_password(self) -> TrinoExtractor:
         """Create a test extractor instance without password."""
-        return TrinoSchemaExtractor(
+        return TrinoExtractor(
             host="localhost",
             port=8085,
             user="test_user",
             catalog="test_catalog",
         )
 
-    def test_init(self, extractor: TrinoSchemaExtractor):
+    def test_init(self, extractor: TrinoExtractor):
         """Test extractor initialization."""
         assert extractor.host == "localhost"
         assert extractor.port == 8085
@@ -40,12 +40,42 @@ class TestTrinoSchemaExtractor:
         assert extractor.catalog == "test_catalog"
         assert extractor.password == "test_password"
 
-    def test_init_without_password(self, extractor_no_password: TrinoSchemaExtractor):
+    def test_init_without_password(self, extractor_no_password: TrinoExtractor):
         """Test extractor initialization without password."""
         assert extractor_no_password.password is None
 
-    @patch("api.services.trino.trino.dbapi.connect")
-    def test_get_connection_with_password(self, mock_connect, extractor: TrinoSchemaExtractor):
+    def test_from_config(self):
+        """Test creating extractor from config."""
+        config = {
+            "host": "trino.example.com",
+            "port": 8080,
+            "user": "analyst",
+            "catalog": "hive",
+            "password": "secret",
+        }
+        extractor = TrinoExtractor.from_config(config)
+        assert extractor.host == "trino.example.com"
+        assert extractor.port == 8080
+        assert extractor.user == "analyst"
+        assert extractor.catalog == "hive"
+        assert extractor.password == "secret"
+
+    def test_from_config_missing_fields(self):
+        """Test that from_config raises error for missing required fields."""
+        with pytest.raises(ValueError, match="Missing required config fields"):
+            TrinoExtractor.from_config({"host": "localhost"})
+
+    def test_required_config_fields(self):
+        """Test required config fields."""
+        assert set(TrinoExtractor.required_config_fields()) == {
+            "host",
+            "port",
+            "user",
+            "catalog",
+        }
+
+    @patch("api.services.extractors.trino.trino.dbapi.connect")
+    def test_get_connection_with_password(self, mock_connect, extractor: TrinoExtractor):
         """Test connection creation with password (basic auth)."""
         extractor._get_connection()
 
@@ -57,9 +87,9 @@ class TestTrinoSchemaExtractor:
         assert call_kwargs["catalog"] == "test_catalog"
         assert call_kwargs["auth"] is not None
 
-    @patch("api.services.trino.trino.dbapi.connect")
+    @patch("api.services.extractors.trino.trino.dbapi.connect")
     def test_get_connection_without_password(
-        self, mock_connect, extractor_no_password: TrinoSchemaExtractor
+        self, mock_connect, extractor_no_password: TrinoExtractor
     ):
         """Test connection creation without password."""
         extractor_no_password._get_connection()
@@ -68,8 +98,8 @@ class TestTrinoSchemaExtractor:
         call_kwargs = mock_connect.call_args.kwargs
         assert call_kwargs["auth"] is None
 
-    @patch("api.services.trino.trino.dbapi.connect")
-    def test_test_connection_success(self, mock_connect, extractor: TrinoSchemaExtractor):
+    @patch("api.services.extractors.trino.trino.dbapi.connect")
+    def test_test_connection_success(self, mock_connect, extractor: TrinoExtractor):
         """Test successful connection test."""
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
@@ -83,8 +113,8 @@ class TestTrinoSchemaExtractor:
         mock_cursor.execute.assert_called_once_with("SELECT 1")
         mock_conn.close.assert_called_once()
 
-    @patch("api.services.trino.trino.dbapi.connect")
-    def test_test_connection_failure(self, mock_connect, extractor: TrinoSchemaExtractor):
+    @patch("api.services.extractors.trino.trino.dbapi.connect")
+    def test_test_connection_failure(self, mock_connect, extractor: TrinoExtractor):
         """Test connection test failure."""
         mock_connect.side_effect = Exception("Connection failed")
 
@@ -92,8 +122,8 @@ class TestTrinoSchemaExtractor:
 
         assert result is False
 
-    @patch("api.services.trino.trino.dbapi.connect")
-    def test_extract_schemas(self, mock_connect, extractor: TrinoSchemaExtractor):
+    @patch("api.services.extractors.trino.trino.dbapi.connect")
+    def test_extract_tables(self, mock_connect, extractor: TrinoExtractor):
         """Test schema extraction."""
         mock_conn = MagicMock()
         mock_connect.return_value = mock_conn
@@ -116,7 +146,7 @@ class TestTrinoSchemaExtractor:
 
         mock_conn.cursor.side_effect = [table_cursor, column_cursor]
 
-        tables = extractor.extract_schemas()
+        tables = extractor.extract_tables()
 
         assert len(tables) == 1
         assert tables[0].schema_name == "public"
@@ -125,8 +155,8 @@ class TestTrinoSchemaExtractor:
         assert len(tables[0].columns) == 2
         mock_conn.close.assert_called_once()
 
-    @patch("api.services.trino.trino.dbapi.connect")
-    def test_extract_schemas_multiple_tables(self, mock_connect, extractor: TrinoSchemaExtractor):
+    @patch("api.services.extractors.trino.trino.dbapi.connect")
+    def test_extract_tables_multiple(self, mock_connect, extractor: TrinoExtractor):
         """Test schema extraction with multiple tables."""
         mock_conn = MagicMock()
         mock_connect.return_value = mock_conn
@@ -158,14 +188,14 @@ class TestTrinoSchemaExtractor:
 
         mock_conn.cursor.side_effect = [table_cursor, column_cursor_1, column_cursor_2]
 
-        tables = extractor.extract_schemas()
+        tables = extractor.extract_tables()
 
         assert len(tables) == 2
         assert tables[0].table_name == "users"
         assert tables[1].table_name == "orders"
 
-    @patch("api.services.trino.trino.dbapi.connect")
-    def test_get_columns(self, mock_connect, extractor: TrinoSchemaExtractor):
+    @patch("api.services.extractors.trino.trino.dbapi.connect")
+    def test_get_columns(self, mock_connect, extractor: TrinoExtractor):
         """Test column extraction for a table."""
         mock_conn = MagicMock()
         mock_cursor = MagicMock()

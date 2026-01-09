@@ -2,7 +2,7 @@
 
 import pytest
 
-from api.services.postgres import TableInfo
+from api.services.models import TableInfo
 from evals.table_converter import (
     convert_bird_table,
     convert_spider_table,

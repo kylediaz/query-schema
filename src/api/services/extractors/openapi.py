@@ -1,59 +1,37 @@
 """OpenAPI specification extraction service."""
 
-from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
-
-@dataclass
-class ParameterInfo:
-    name: str
-    location: str  # query, path, header, cookie
-    type: str
-    required: bool = False
-    description: str | None = None
+from api.services.documents import EndpointDocument, IndexableDocument
+from api.services.extractors.base import SchemaExtractor
+from api.services.models import EndpointInfo, ParameterInfo
 
 
-@dataclass
-class EndpointInfo:
-    path: str
-    method: str
-    summary: str | None
-    description: str | None
-    operation_id: str | None
-    parameters: list[ParameterInfo]
-    request_body_schema: str | None
-    response_schemas: dict[str, str]
-    tags: list[str]
-
-
-class OpenAPIExtractor:
+class OpenAPIExtractor(SchemaExtractor):
     """Extracts endpoint information from OpenAPI specifications."""
 
     def __init__(self, spec: dict[str, Any]):
-        """Initialize the extractor with an OpenAPI spec.
-
-        Args:
-            spec: Parsed OpenAPI specification as a dictionary
-        """
         self.spec = spec
         self.openapi_version = spec.get("openapi", spec.get("swagger", "unknown"))
 
     @classmethod
+    def required_config_fields(cls) -> list[str]:
+        return []  # Either 'url' or 'spec' is required, validated in from_config
+
+    @classmethod
+    def from_config(cls, config: dict[str, Any]) -> "OpenAPIExtractor":
+        if "url" in config:
+            return cls.from_url(config["url"])
+        elif "spec" in config:
+            return cls.from_spec(config["spec"])
+        else:
+            raise ValueError("OpenAPI config must include 'url' or 'spec'")
+
+    @classmethod
     def from_url(cls, url: str) -> "OpenAPIExtractor":
-        """Load an OpenAPI spec from a URL.
-
-        Args:
-            url: URL to fetch the OpenAPI spec from
-
-        Returns:
-            OpenAPIExtractor instance
-
-        Raises:
-            httpx.HTTPError: If the request fails
-            ValueError: If the response is not valid JSON
-        """
+        """Load an OpenAPI spec from a URL."""
         response = httpx.get(url, timeout=30.0, follow_redirects=True)
         response.raise_for_status()
         spec = response.json()
@@ -61,22 +39,21 @@ class OpenAPIExtractor:
 
     @classmethod
     def from_spec(cls, spec: dict[str, Any]) -> "OpenAPIExtractor":
-        """Create extractor from an inline spec.
-
-        Args:
-            spec: OpenAPI specification as a dictionary
-
-        Returns:
-            OpenAPIExtractor instance
-        """
+        """Create extractor from an inline spec."""
         return cls(spec)
 
-    def extract_endpoints(self) -> list[EndpointInfo]:
-        """Extract all endpoints from the OpenAPI spec.
+    def test_connection(self) -> bool:
+        return bool(self.spec.get("paths"))
 
-        Returns:
-            List of endpoint information objects
+    def extract(self) -> list[IndexableDocument]:
+        """Extract endpoints and return as IndexableDocuments.
+
+        Note: source_id and source_name must be set by the caller via EndpointDocument.from_endpoint_info()
         """
+        raise NotImplementedError("Use extract_endpoints() and convert with EndpointDocument.from_endpoint_info()")
+
+    def extract_endpoints(self) -> list[EndpointInfo]:
+        """Extract all endpoints from the OpenAPI spec."""
         endpoints = []
         paths = self.spec.get("paths", {})
 
@@ -97,6 +74,14 @@ class OpenAPIExtractor:
 
         return endpoints
 
+    def extract_to_documents(self, source_id: str, source_name: str) -> list[EndpointDocument]:
+        """Extract endpoints and convert to EndpointDocuments."""
+        endpoints = self.extract_endpoints()
+        return [
+            EndpointDocument.from_endpoint_info(endpoint, source_id, source_name)
+            for endpoint in endpoints
+        ]
+
     def _extract_endpoint(
         self,
         path: str,
@@ -105,19 +90,16 @@ class OpenAPIExtractor:
         path_item: dict[str, Any],
     ) -> EndpointInfo:
         """Extract information for a single endpoint."""
-        # Combine path-level and operation-level parameters
         path_params = path_item.get("parameters", [])
         op_params = operation.get("parameters", [])
         all_params = path_params + op_params
 
         parameters = [self._extract_parameter(p) for p in all_params if isinstance(p, dict)]
 
-        # Extract request body schema
         request_body_schema = None
         if "requestBody" in operation:
             request_body_schema = self._extract_request_body(operation["requestBody"])
 
-        # Extract response schemas
         response_schemas = {}
         for status_code, response in operation.get("responses", {}).items():
             if isinstance(response, dict):
@@ -139,7 +121,6 @@ class OpenAPIExtractor:
 
     def _extract_parameter(self, param: dict[str, Any]) -> ParameterInfo:
         """Extract parameter information."""
-        # Handle $ref
         if "$ref" in param:
             param = self._resolve_ref(param["$ref"])
 
@@ -170,7 +151,6 @@ class OpenAPIExtractor:
                 schema = content[media_type].get("schema", {})
                 return self._schema_to_string(schema)
 
-        # Try first available content type
         if content:
             first_content = next(iter(content.values()))
             schema = first_content.get("schema", {})
@@ -189,13 +169,11 @@ class OpenAPIExtractor:
                 schema = content[media_type].get("schema", {})
                 return self._schema_to_string(schema)
 
-        # Try first available content type
         if content:
             first_content = next(iter(content.values()))
             schema = first_content.get("schema", {})
             return self._schema_to_string(schema)
 
-        # Return description if no schema
         return response.get("description")
 
     def _schema_to_string(self, schema: dict[str, Any], depth: int = 0) -> str:
@@ -221,7 +199,6 @@ class OpenAPIExtractor:
                 return "object"
 
             if depth > 1:
-                # Avoid deep nesting
                 prop_names = list(properties.keys())[:5]
                 if len(properties) > 5:
                     return f"object({', '.join(prop_names)}, ...)"
@@ -238,7 +215,6 @@ class OpenAPIExtractor:
 
             return "{" + ", ".join(parts) + "}"
 
-        # Primitive types
         if "enum" in schema:
             enum_values = schema["enum"][:5]
             enum_str = " | ".join(repr(v) for v in enum_values)
@@ -257,7 +233,6 @@ class OpenAPIExtractor:
         current = self.spec
 
         for part in parts:
-            # Handle URL-encoded characters
             part = part.replace("~1", "/").replace("~0", "~")
             if isinstance(current, dict) and part in current:
                 current = current[part]
@@ -265,11 +240,3 @@ class OpenAPIExtractor:
                 return {}
 
         return current if isinstance(current, dict) else {}
-
-    def test_connection(self) -> bool:
-        """Test if the spec is valid.
-
-        Returns:
-            True if spec has paths, False otherwise
-        """
-        return bool(self.spec.get("paths"))

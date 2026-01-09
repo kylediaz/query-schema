@@ -4,10 +4,12 @@ from typing import Any
 
 import trino
 
-from api.services.documents import ColumnInfo, TableInfo
+from api.services.documents import IndexableDocument, TableDocument
+from api.services.extractors.base import SchemaExtractor
+from api.services.models import ColumnInfo, TableInfo
 
 
-class TrinoSchemaExtractor:
+class TrinoExtractor(SchemaExtractor):
     """Extracts schema information from Trino."""
 
     def __init__(
@@ -24,6 +26,21 @@ class TrinoSchemaExtractor:
         self.catalog = catalog
         self.password = password
 
+    @classmethod
+    def required_config_fields(cls) -> list[str]:
+        return ["host", "port", "user", "catalog"]
+
+    @classmethod
+    def from_config(cls, config: dict[str, Any]) -> "TrinoExtractor":
+        cls.validate_config(config)
+        return cls(
+            host=config["host"],
+            port=config["port"],
+            user=config["user"],
+            catalog=config["catalog"],
+            password=config.get("password"),
+        )
+
     def _get_connection(self) -> Any:
         auth = trino.auth.BasicAuthentication(self.user, self.password) if self.password else None
         return trino.dbapi.connect(
@@ -34,15 +51,26 @@ class TrinoSchemaExtractor:
             auth=auth,
         )
 
-    def extract_schemas(self) -> list[TableInfo]:
-        """Extract all table schemas from the Trino catalog.
+    def test_connection(self) -> bool:
+        try:
+            conn = self._get_connection()
+            cur = conn.cursor()
+            cur.execute("SELECT 1")
+            cur.fetchone()
+            conn.close()
+            return True
+        except Exception:
+            return False
 
-        Returns:
-            List of table information objects
+    def extract(self) -> list[IndexableDocument]:
+        """Extract tables and return as IndexableDocuments.
 
-        Raises:
-            trino.exceptions.TrinoError: If connection or query fails
+        Note: source_id and source_name must be set by the caller via TableDocument.from_table_info()
         """
+        raise NotImplementedError("Use extract_tables() and convert with TableDocument.from_table_info()")
+
+    def extract_tables(self) -> list[TableInfo]:
+        """Extract all table schemas from the Trino catalog."""
         conn = self._get_connection()
         try:
             tables = self._get_tables(conn)
@@ -68,6 +96,14 @@ class TrinoSchemaExtractor:
             return result
         finally:
             conn.close()
+
+    def extract_to_documents(self, source_id: str, source_name: str) -> list[TableDocument]:
+        """Extract tables and convert to TableDocuments."""
+        tables = self.extract_tables()
+        return [
+            TableDocument.from_table_info(table, source_id, source_name)
+            for table in tables
+        ]
 
     def _get_tables(self, conn: Any) -> list[dict[str, str]]:
         query = """
@@ -112,19 +148,3 @@ class TrinoSchemaExtractor:
                 )
             )
         return result
-
-    def test_connection(self) -> bool:
-        """Test if the connection is valid.
-
-        Returns:
-            True if connection succeeds, False otherwise
-        """
-        try:
-            conn = self._get_connection()
-            cur = conn.cursor()
-            cur.execute("SELECT 1")
-            cur.fetchone()
-            conn.close()
-            return True
-        except Exception:
-            return False

@@ -2,7 +2,7 @@
 
 import pytest
 
-from api.services.openapi import OpenAPIExtractor
+from api.services.extractors.openapi import OpenAPIExtractor
 
 
 class TestOpenAPIExtractor:
@@ -98,6 +98,16 @@ class TestOpenAPIExtractor:
         extractor = OpenAPIExtractor.from_spec(simple_spec)
         assert extractor.spec == simple_spec
         assert extractor.openapi_version == "3.0.0"
+
+    def test_from_config_with_spec(self, simple_spec: dict):
+        """Test creating extractor from config with spec."""
+        extractor = OpenAPIExtractor.from_config({"spec": simple_spec})
+        assert extractor.spec == simple_spec
+
+    def test_from_config_missing_url_and_spec(self):
+        """Test that from_config raises error when missing url and spec."""
+        with pytest.raises(ValueError, match="must include 'url' or 'spec'"):
+            OpenAPIExtractor.from_config({})
 
     def test_test_connection_valid(self, simple_spec: dict):
         """Test connection check with valid spec."""

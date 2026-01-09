@@ -7,61 +7,13 @@ from dataclasses import dataclass
 from chromadb import Metadata
 from pydantic import BaseModel, Field
 
-
-@dataclass
-class ColumnInfo:
-    """Column metadata from a database table."""
-
-    name: str
-    data_type: str
-    is_nullable: bool
-    column_default: str | None
-    is_primary_key: bool = False
-
-
-@dataclass
-class TableInfo:
-    """Table metadata from a database."""
-
-    schema_name: str
-    table_name: str
-    table_type: str
-    columns: list[ColumnInfo]
-    primary_keys: list[str]
-    foreign_keys: list[dict[str, str]]
-
-    def schema_description(self) -> str:
-        """Generate a human-readable description of the table schema."""
-        lines = [
-            f"Table: {self.schema_name}.{self.table_name}",
-            f"Type: {self.table_type}",
-            "",
-            "Columns:",
-        ]
-
-        for col in self.columns:
-            nullable = "nullable" if col.is_nullable else "not null"
-            pk_marker = " [PRIMARY KEY]" if col.is_primary_key else ""
-            default = f" default: {col.column_default}" if col.column_default else ""
-            lines.append(f"  - {col.name} ({col.data_type}) {nullable}{pk_marker}{default}")
-
-        if self.primary_keys:
-            lines.append("")
-            lines.append(f"Primary Key: {', '.join(self.primary_keys)}")
-
-        if self.foreign_keys:
-            lines.append("")
-            lines.append("Foreign Keys:")
-            for fk in self.foreign_keys:
-                lines.append(
-                    f"  - {fk['column_name']} -> {fk['foreign_table_schema']}.{fk['foreign_table_name']}.{fk['foreign_column_name']}"
-                )
-
-        return "\n".join(lines)
+from api.services.models import ParameterInfo, TableInfo
 
 
 @dataclass
 class ColumnData:
+    """Column data for document storage (subset of ColumnInfo)."""
+
     name: str
     data_type: str
     is_nullable: bool
@@ -70,6 +22,8 @@ class ColumnData:
 
 @dataclass
 class ParameterData:
+    """Parameter data for document storage."""
+
     name: str
     location: str  # query, path, header, cookie
     type: str
@@ -109,7 +63,9 @@ class TableDocument(IndexableDocument):
     table_type: str = Field(description="Table type (BASE TABLE, VIEW, etc.)")
     columns: list[ColumnData] = Field(description="Table columns")
     primary_keys: list[str] = Field(default_factory=list, description="Primary key columns")
-    foreign_keys: list[dict[str, str]] = Field(default_factory=list, description="Foreign key relationships")
+    foreign_keys: list[dict[str, str]] = Field(
+        default_factory=list, description="Foreign key relationships"
+    )
 
     def document_id(self) -> str:
         return f"{self.source_id}::table::{self.schema_name}::{self.table_name}"
@@ -191,9 +147,13 @@ class EndpointDocument(IndexableDocument):
     summary: str | None = Field(None, description="Short summary")
     description: str | None = Field(None, description="Detailed description")
     operation_id: str | None = Field(None, description="Operation ID")
-    parameters: list[ParameterData] = Field(default_factory=list, description="Endpoint parameters")
+    parameters: list[ParameterData] = Field(
+        default_factory=list, description="Endpoint parameters"
+    )
     request_body_schema: str | None = Field(None, description="Request body schema as string")
-    response_schemas: dict[str, str] = Field(default_factory=dict, description="Response schemas by status code")
+    response_schemas: dict[str, str] = Field(
+        default_factory=dict, description="Response schemas by status code"
+    )
     tags: list[str] = Field(default_factory=list, description="Endpoint tags")
 
     def document_id(self) -> str:
@@ -250,3 +210,38 @@ class EndpointDocument(IndexableDocument):
             "parameter_locations": json.dumps([p.location for p in self.parameters]),
             "parameter_types": json.dumps([p.type for p in self.parameters]),
         }
+
+    @classmethod
+    def from_endpoint_info(
+        cls,
+        endpoint_info: "EndpointInfo",
+        source_id: str,
+        source_name: str,
+    ) -> "EndpointDocument":
+        """Create an EndpointDocument from an EndpointInfo."""
+        from api.services.models import EndpointInfo  # noqa: F811
+
+        parameters = [
+            ParameterData(
+                name=p.name,
+                location=p.location,
+                type=p.type,
+                required=p.required,
+                description=p.description,
+            )
+            for p in endpoint_info.parameters
+        ]
+
+        return cls(
+            source_id=source_id,
+            source_name=source_name,
+            path=endpoint_info.path,
+            method=endpoint_info.method,
+            summary=endpoint_info.summary,
+            description=endpoint_info.description,
+            operation_id=endpoint_info.operation_id,
+            parameters=parameters,
+            request_body_schema=endpoint_info.request_body_schema,
+            response_schemas=endpoint_info.response_schemas,
+            tags=endpoint_info.tags,
+        )

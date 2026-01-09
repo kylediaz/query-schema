@@ -10,7 +10,7 @@ from tqdm import tqdm
 
 from api.services.chromadb import ChromaService
 from api.services.documents import TableDocument
-from api.services.postgres import TableInfo
+from api.services.models import TableInfo
 
 
 def is_dataset_indexed(

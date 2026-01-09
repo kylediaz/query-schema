@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from api.services.postgres import ColumnInfo, TableInfo
+from api.services.models import ColumnInfo, TableInfo
 
 
 def convert_spider_table(table_entry: dict[str, Any]) -> TableInfo:

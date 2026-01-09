@@ -5,32 +5,51 @@ from typing import Any
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
-from api.services.documents import ColumnInfo, TableInfo
+from api.services.documents import IndexableDocument, TableDocument
+from api.services.extractors.base import SchemaExtractor
+from api.services.models import ColumnInfo, TableInfo
 
 
-class PostgresSchemaExtractor:
+class PostgresExtractor(SchemaExtractor):
     """Extracts schema information from PostgreSQL databases."""
 
     def __init__(self, connection_string: str):
-        """Initialize the extractor.
-
-        Args:
-            connection_string: PostgreSQL connection string
-        """
         self.connection_string = connection_string
+
+    @classmethod
+    def required_config_fields(cls) -> list[str]:
+        return ["connection_string"]
+
+    @classmethod
+    def from_config(cls, config: dict[str, Any]) -> "PostgresExtractor":
+        cls.validate_config(config)
+        connection_string = config["connection_string"]
+
+        if not connection_string.startswith(("postgresql://", "postgres://")):
+            raise ValueError("Invalid PostgreSQL connection string format")
+
+        return cls(connection_string=connection_string)
 
     def _get_connection(self) -> Any:
         return psycopg2.connect(self.connection_string)
 
-    def extract_schemas(self) -> list[TableInfo]:
-        """Extract all table schemas from the database.
+    def test_connection(self) -> bool:
+        try:
+            with self._get_connection() as conn, conn.cursor() as cur:
+                cur.execute("SELECT 1")
+                return True
+        except Exception:
+            return False
 
-        Returns:
-            List of table information objects
+    def extract(self) -> list[IndexableDocument]:
+        """Extract tables and return as IndexableDocuments.
 
-        Raises:
-            psycopg2.Error: If connection or query fails
+        Note: source_id and source_name must be set by the caller via TableDocument.from_table_info()
         """
+        raise NotImplementedError("Use extract_tables() and convert with TableDocument.from_table_info()")
+
+    def extract_tables(self) -> list[TableInfo]:
+        """Extract all table schemas from the database."""
         with self._get_connection() as conn:
             tables = self._get_tables(conn)
             result = []
@@ -44,7 +63,6 @@ class PostgresSchemaExtractor:
                 primary_keys = self._get_primary_keys(conn, schema_name, table_name)
                 foreign_keys = self._get_foreign_keys(conn, schema_name, table_name)
 
-                # Mark primary key columns
                 for col in columns:
                     if col.name in primary_keys:
                         col.is_primary_key = True
@@ -60,6 +78,14 @@ class PostgresSchemaExtractor:
                 result.append(table_info)
 
             return result
+
+    def extract_to_documents(self, source_id: str, source_name: str) -> list[TableDocument]:
+        """Extract tables and convert to TableDocuments."""
+        tables = self.extract_tables()
+        return [
+            TableDocument.from_table_info(table, source_id, source_name)
+            for table in tables
+        ]
 
     def _get_tables(self, conn: Any) -> list[dict[str, str]]:
         query = """
@@ -140,16 +166,3 @@ class PostgresSchemaExtractor:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(query, (schema_name, table_name))
             return [dict(row) for row in cur.fetchall()]
-
-    def test_connection(self) -> bool:
-        """Test if the connection string is valid.
-
-        Returns:
-            True if connection succeeds, False otherwise
-        """
-        try:
-            with self._get_connection() as conn, conn.cursor() as cur:
-                cur.execute("SELECT 1")
-                return True
-        except Exception:
-            return False
